@@ -108,3 +108,4 @@ node -e '
 ```
 
 Any untracked tampering or unauthorized modification of sandbox boundaries or security controls will alter the `compositeDigest`, failing release validation.
+

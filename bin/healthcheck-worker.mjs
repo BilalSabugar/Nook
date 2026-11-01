@@ -14,3 +14,4 @@ if (status.status === 'ok') {
   console.error(`[Worker Healthcheck Failed] status=${status.status}, ageMs=${status.ageMs ?? 'unknown'}`);
   process.exit(1);
 }
+

@@ -72,3 +72,4 @@ The test harness in `bin/security-pentest.mjs` validates 25 distinct vectors:
 25. `V25`: Document Deletion Pruning in Database
 
 All 25 attack vectors are verified defended and passing.
+

@@ -3,16 +3,16 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-11-01T10:09:25.597Z",
+    "generatedAt": "2026-11-01T12:46:00.550Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "b1e4b58aa20234b01a51c3e63e8b2680fbe5be75",
+      "commit": "7dd556809799fa077f41dcfb37c9adf41ddfed89",
       "branch": "master",
-      "commitTimestamp": "2026-10-31T10:56:16+05:30"
+      "commitTimestamp": "2026-11-01T15:40:00+05:30"
     },
-    "compositeDigest": "d94ad6e532abd52174ebcb97a3f3c1ba2c751e98cd9e7fdf21f324921fd0b86c"
+    "compositeDigest": "d8046544ececde2e7300da6bc0aa14957f62377893d9ca9e7e512150d2b74a59"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -56,8 +56,8 @@
       "sizeBytes": 29278
     },
     "bin/healthcheck-worker.mjs": {
-      "sha256": "3d10704ddb0d47c4f918db2a6aef4ded9b8e187bae7b89aa8b24d64427dbb149",
-      "sizeBytes": 513
+      "sha256": "ff95b876e2428e4d9e75d8cb5ec5c2a5d059146f208a599ae1bf1d2b2618887f",
+      "sizeBytes": 514
     },
     "bin/security-pentest.mjs": {
       "sha256": "2e69deb8c4985d6203f6b719df769abd83ea32e199d1654a539629f9dfe7d059",

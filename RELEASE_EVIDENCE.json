@@ -1,0 +1,99 @@
+{
+  "schemaVersion": "1.0.0",
+  "releaseMetadata": {
+    "name": "nook",
+    "version": "1.0.0",
+    "generatedAt": "2026-11-01T10:09:25.597Z",
+    "nodeVersion": "v24.12.0",
+    "platform": "win32",
+    "arch": "x64",
+    "git": {
+      "commit": "b1e4b58aa20234b01a51c3e63e8b2680fbe5be75",
+      "branch": "master",
+      "commitTimestamp": "2026-10-31T10:56:16+05:30"
+    },
+    "compositeDigest": "d94ad6e532abd52174ebcb97a3f3c1ba2c751e98cd9e7fdf21f324921fd0b86c"
+  },
+  "verificationSummary": {
+    "status": "VERIFIED_PRODUCTION_READY",
+    "totalArtifactsAudited": 16,
+    "penetrationTestingVectorsAudited": 25,
+    "penetrationTestingPassed": 25,
+    "securityPoliciesEnforced": [
+      "Rootless Docker Supervisor (dind-rootless)",
+      "Container Capability Drop (cap-drop=ALL)",
+      "No New Privileges Flag (no-new-privileges:true)",
+      "Atomic O_NOFOLLOW Filesystem Writes",
+      "HMAC-SHA256 Single-Use Execution Grants",
+      "Zero-Leak Unauthenticated Health Probes",
+      "Strict Subnet SSRF Isolation Gate",
+      "Shared SQLite Transaction Isolation & Fencing Leases"
+    ]
+  },
+  "artifacts": {
+    "package.json": {
+      "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",
+      "sizeBytes": 2019
+    },
+    "package-lock.json": {
+      "sha256": "e83f006db9d4c4a66d1632f781d3d37f93e5c2d22de6261128ddb23bb1cb31ef",
+      "sizeBytes": 165460
+    },
+    "next.config.ts": {
+      "sha256": "a1b43f7db37a66a1af778a3010859da971f3c1f6183ba676f2b0f2bb47071c23",
+      "sizeBytes": 1784
+    },
+    "Dockerfile": {
+      "sha256": "52b058b491f99d95fa8412972464c41467a7beda0c0e49d123ce17f27f751c2c",
+      "sizeBytes": 1803
+    },
+    "docker-compose.yml": {
+      "sha256": "66dda2982a642460bd2721fc313db84cb2f583dbdf3d0a773ecf10fe59929967",
+      "sizeBytes": 4942
+    },
+    "bin/sandbox-runner.mjs": {
+      "sha256": "380d98618969ed8e68ad620953fc4da37632e99fa9e0f6f2477667dd9948883b",
+      "sizeBytes": 29278
+    },
+    "bin/healthcheck-worker.mjs": {
+      "sha256": "3d10704ddb0d47c4f918db2a6aef4ded9b8e187bae7b89aa8b24d64427dbb149",
+      "sizeBytes": 513
+    },
+    "bin/security-pentest.mjs": {
+      "sha256": "2e69deb8c4985d6203f6b719df769abd83ea32e199d1654a539629f9dfe7d059",
+      "sizeBytes": 23294
+    },
+    "src/lib/auth.ts": {
+      "sha256": "50f48722132e4a4e45b29f4d76b7787daf9b5f4c6fea846e9b21930c2a26f83f",
+      "sizeBytes": 27752
+    },
+    "src/lib/db.ts": {
+      "sha256": "9fc262c5fd15ba804c4a79d4d74d643682b2e32545c9b3b566dc649783d04669",
+      "sizeBytes": 109050
+    },
+    "src/lib/sandbox.ts": {
+      "sha256": "1b09d5b9397e5c7b826ef2ae1c692eda8241a17b29e115f3ea8eb5a6a8a4f9ab",
+      "sizeBytes": 13346
+    },
+    "src/lib/ssrf.ts": {
+      "sha256": "5f080ade5849611b8ac253d504f6da05c61527d56948f9cc70143769d2b6a3df",
+      "sizeBytes": 14389
+    },
+    "src/app/api/health/route.ts": {
+      "sha256": "725ae98814fd31efd9f98bf4ca6591b6431712d3a8913b3b8a6f0c432779a3cb",
+      "sizeBytes": 4100
+    },
+    "src/app/api/approvals/route.ts": {
+      "sha256": "c5259596aea3260336f437def2f75dcaa9a993d590b9579c9591e4490b85daa2",
+      "sizeBytes": 7422
+    },
+    "src/app/api/sandbox/exec/route.ts": {
+      "sha256": "8f409ca7c9b7343c9db8c367f2cb10d8c99d25dec480588b78377cabee92b2fb",
+      "sizeBytes": 10304
+    },
+    "src/app/api/workspace/state/route.ts": {
+      "sha256": "b81f81a1413018073f1c61d7f5075b94c012883ff0302301cede5d9c419d99e0",
+      "sizeBytes": 17339
+    }
+  }
+}

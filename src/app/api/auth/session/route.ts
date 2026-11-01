@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server.js';
 import {
   createSessionToken,
   verifySessionToken,
@@ -10,7 +10,7 @@ import {
   resolveClientIp,
   verifyApproverCredentials,
   APPROVER_SESSION_ID,
-} from '@/lib/auth';
+} from '../../../../lib/auth.ts';
 
 /**
  * GET /api/auth/session

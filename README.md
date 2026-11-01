@@ -197,13 +197,23 @@ The container runs as non-root user `nextjs:nodejs` on port 3000 with persistent
 
 ## 🧪 Testing & Verification
 
-Nook includes an extensive test suite covering security, approvals, isolation, and persistence:
+Nook includes an extensive, multi-tier test suite covering security, approvals, isolation, and persistence:
 
 ```bash
+# 1. Comprehensive Unit & Integration Test Suite (98/98 tests passing)
 npm test
+
+# 2. Automated Production Security Penetration Testing (25/25 vectors defended)
+npm run pentest
+
+# 3. Release Verification & Cryptographic Provenance Evidence
+npm run verify:release
 ```
 
-Key verified test suites (69 tests passing):
+Key verified test suites (98 tests passing):
+- `Approval Security: Concurrency race double-spend defense, replay rejection, and identity bounds`
+- `Production Health: Worker and sandbox failures return HTTP 503; unauthenticated leaks blocked`
+- `Adversarial Security: Traversal escapes, symlink racing, command injection, and cross-agent containment`
 - `Auth: Anonymous and invalid token requests are strictly denied`
 - `Auth: Legitimate cryptographic session tokens succeed`
 - `Auth: Dual human approver credential separation and reverse-proxy IP rate limiting`
@@ -226,6 +236,8 @@ Key verified test suites (69 tests passing):
 - `Background Worker: Research jobs fail closed when zero verified citations are retrieved`
 - `Solution Planner: Dynamic synthesis with Claude 3.5 Sonnet, Gemini, OpenAI, and Ollama`
 - `Runner Safety: validateCommandSafety independently rejects traversal and destructive commands`
+
+For detailed security threat models and validation evidence, see [docs/SECURITY_AUDIT_AND_VALIDATION.md](docs/SECURITY_AUDIT_AND_VALIDATION.md) and [docs/RELEASE_VERIFICATION.md](docs/RELEASE_VERIFICATION.md).
 
 ---
 

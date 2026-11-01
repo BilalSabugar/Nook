@@ -268,6 +268,7 @@ export interface DbApprovalRecord {
   singleUseToken: string;
   decisionAt?: string;
   decisionReason?: string;
+  consumedTaskId?: string;
   executionResult?: {
     success: boolean;
     executedAt: string;
@@ -293,6 +294,7 @@ interface ApprovalRow {
   single_use_token: string;
   decision_at?: string;
   decision_reason?: string;
+  consumed_task_id?: string;
   execution_result_json?: string;
 }
 
@@ -486,6 +488,7 @@ export function listApprovals(includeSecretTokens: boolean = false, db: Database
     singleUseToken: includeSecretTokens ? r.single_use_token : 'REDACTED',
     decisionAt: r.decision_at || undefined,
     decisionReason: r.decision_reason || undefined,
+    consumedTaskId: r.consumed_task_id || undefined,
     executionResult: r.execution_result_json ? JSON.parse(r.execution_result_json) : undefined,
   }));
 }
@@ -511,6 +514,7 @@ export function getApprovalById(id: string): DbApprovalRecord | null {
     singleUseToken: r.single_use_token,
     decisionAt: r.decision_at || undefined,
     decisionReason: r.decision_reason || undefined,
+    consumedTaskId: r.consumed_task_id || undefined,
     executionResult: r.execution_result_json ? JSON.parse(r.execution_result_json) : undefined,
   };
 }

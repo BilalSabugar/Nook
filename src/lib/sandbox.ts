@@ -100,6 +100,8 @@ const SENSITIVE_PATTERNS = [
   /\.aws/i,
   /id_rsa/i,
   /\/etc\/(passwd|shadow)/i,
+  /\/dev\/(mem|kmem|port)/i,
+  /\/proc\/kcore/i,
   /C:\\Windows\\System32\\config/i,
 ];
 
@@ -127,7 +129,7 @@ async function isDockerAvailable(): Promise<boolean> {
 /**
  * Pre-execution security filter: validates command against path escape and destructive attacks.
  */
-export function validateCommandSafety(cleanCmd: string, _agentId: string): { safe: boolean; reason?: string } {
+export function validateCommandSafety(cleanCmd: string, _agentId: string = 'agent-default'): { safe: boolean; reason?: string } {
   // Reject cross-agent directory traversal or references to other agents
   if (
     /(?:\.\.[\/\\])+agent-/i.test(cleanCmd) ||

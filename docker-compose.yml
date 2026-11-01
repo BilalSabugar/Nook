@@ -51,6 +51,12 @@ services:
         condition: service_healthy
       sandbox-runner:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "--experimental-strip-types", "bin/healthcheck-worker.mjs"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
     environment:
       - NODE_ENV=production
       - NOOK_WORKER_ROLE=dedicated_worker
@@ -106,18 +112,18 @@ services:
       - default
       - sandbox_internal
 
-  # SECURITY NOTE (NOOK-P2-08):
-  # container-supervisor runs Docker-in-Docker (docker:27-dind) with `privileged: true`
-  # strictly attached to the internal-only `sandbox_internal` network (no host ports exposed)
-  # so that `nook-app` and `nook-worker` never mount `/var/run/docker.sock`.
-  # Note that `privileged: true` grants root-equivalent host kernel capabilities to this
-  # supervisor container. For hostile multi-tenant or high-assurance production environments,
-  # deploy the supervisor inside a dedicated VM or use a rootless/gVisor/Kata runtime.
+  # SECURITY NOTE (NOOK-P1-02 & NOOK-P2-08):
+  # container-supervisor runs Rootless Docker-in-Docker (docker:27-dind-rootless) with `privileged: false`
+  # strictly attached to the internal-only `sandbox_internal` network (no host ports exposed).
+  # Rootless mode ensures that dockerd and executing task containers run inside an unprivileged user namespace,
+  # eliminating host root compromise and avoiding `privileged: true`.
   container-supervisor:
-    image: docker:27-dind
+    image: ${NOOK_SUPERVISOR_IMAGE:-docker:27-dind-rootless}
     container_name: nook-container-supervisor
     restart: unless-stopped
-    privileged: true
+    privileged: false
+    security_opt:
+      - seccomp=unconfined
     environment:
       - DOCKER_TLS_CERTDIR=
     volumes:

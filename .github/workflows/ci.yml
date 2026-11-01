@@ -73,7 +73,7 @@ jobs:
         run: |
           docker pull node:24-alpine
           docker pull node:22-alpine
-          docker pull docker:27-dind
+          docker pull docker:27-dind-rootless
 
       - name: Build Production Containers
         run: docker compose build

@@ -3202,13 +3202,37 @@ test('Health & Model Provider E2E: Worker heartbeat readiness and live HTTP mode
   assert.equal(hb.status, 'ok');
   assert.equal(hb.workerId, 'test-worker-heartbeat-1');
 
-  const healthReq = new NextRequest('http://localhost:3000/api/health?readiness=true');
-  const healthRes = await healthGet(healthReq);
-  assert.equal(healthRes.status, 200);
-  const healthBody = await healthRes.json();
-  assert.equal(healthBody.subsystems.liveness, 'ok');
-  assert.equal(healthBody.subsystems.database, 'ok');
-  assert.equal(healthBody.subsystems.worker, 'ok');
+  // 1a. Unauthenticated probe receives minimal non-identifying health status (NOOK-P2-04 info exposure prevention)
+  const publicReq = new NextRequest('http://localhost:3000/api/health');
+  const publicRes = await healthGet(publicReq);
+  assert.equal(publicRes.status, 200);
+  const publicBody = await publicRes.json();
+  assert.equal(publicBody.status, 'ok');
+  assert.equal(publicBody.healthy, true);
+  assert.equal(publicBody.uptime, undefined, 'Unauthenticated health check must NOT leak uptime');
+  assert.equal(publicBody.subsystems, undefined, 'Unauthenticated health check must NOT leak subsystems breakdown');
+  assert.equal(publicBody.configuredProviders, undefined, 'Unauthenticated health check must NOT leak configured AI providers');
+  assert.equal(publicBody.features, undefined, 'Unauthenticated health check must NOT leak internal features map');
+
+  // 1b. Authenticated administrator receives full diagnostic report
+  const adminKey = process.env.NOOK_API_KEY || 'test-health-admin-key-32bytes';
+  const origKey = process.env.NOOK_API_KEY;
+  process.env.NOOK_API_KEY = adminKey;
+  try {
+    const healthReq = new NextRequest('http://localhost:3000/api/health?readiness=true', {
+      headers: { 'x-nook-api-key': adminKey },
+    });
+    const healthRes = await healthGet(healthReq);
+    assert.equal(healthRes.status, 200);
+    const healthBody = await healthRes.json();
+    assert.equal(healthBody.subsystems.liveness, 'ok');
+    assert.equal(healthBody.subsystems.database, 'ok');
+    assert.equal(healthBody.subsystems.worker, 'ok');
+    assert.equal(healthBody.subsystems.workerDetails.workerId, 'test-worker-heartbeat-1');
+  } finally {
+    if (origKey !== undefined) process.env.NOOK_API_KEY = origKey;
+    else delete process.env.NOOK_API_KEY;
+  }
 
   // 2. End-to-end model provider synthesis against local mock Ollama HTTP server (NOOK-P2-13)
   const mockModelServer = http.createServer((req, res) => {
@@ -3870,6 +3894,328 @@ test('Populated Full-Stack Backup & Restore: HTTP export/import round-trip prese
   } finally {
     if (origApiKey !== undefined) process.env.NOOK_API_KEY = origApiKey;
     else delete process.env.NOOK_API_KEY;
+  }
+});
+
+// =========================================================================
+// 67. APPROVAL SECURITY: REPLAY, CONCURRENCY RACES, UNAUTHORIZED CONSUMPTION, & IDENTITY CONFUSION
+// =========================================================================
+test('Approval Security: Concurrency race double-spend defense, replay rejection, and identity bounds', async () => {
+  const { POST: approvalsPost } = await import('../app/api/approvals/route.ts');
+  const { createApproval, getApprovalById } = await import('../lib/db.ts');
+
+  const approverPassword = 'approver-strong-test-password-123!';
+  const origApproverPass = process.env.NOOK_APPROVER_PASSWORD;
+  const origApiKey = process.env.NOOK_API_KEY;
+  process.env.NOOK_APPROVER_PASSWORD = approverPassword;
+  process.env.NOOK_API_KEY = 'machine-api-key-test-32bytes!';
+
+  try {
+    // 1. Establish human approver session
+    const { POST: sessionPost } = await import('../app/api/auth/session/route.ts');
+    const loginReq = new NextRequest('http://localhost:3000/api/auth/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ credential: approverPassword }),
+    });
+    const loginRes = await sessionPost(loginReq);
+    assert.equal(loginRes.status, 200);
+    const sessionCookie = loginRes.headers.getSetCookie().find((c) => c.startsWith('nook_session='));
+    assert.ok(sessionCookie, 'Approver session cookie must be issued');
+
+    // 2. High-concurrency race condition: 25 simultaneous parallel consume requests for ONE single-use approval
+    const raceCmd = 'echo concurrent-race-verification';
+    const raceApproval = createApproval({
+      agentId: 'agent-cipher',
+      agentName: 'Cipher',
+      type: 'run_command',
+      title: 'Concurrency Test Approval',
+      payload: { command: raceCmd },
+    });
+
+    // Human approves the request
+    const decideReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        cookie: sessionCookie,
+      },
+      body: JSON.stringify({
+        action: 'decide',
+        approvalId: raceApproval.id,
+        decision: 'approve',
+      }),
+    });
+    const decideRes = await approvalsPost(decideReq);
+    assert.equal(decideRes.status, 200);
+    const decideData = await decideRes.json();
+    const executionGrant = decideData.executionGrant;
+    assert.ok(executionGrant, 'Execution grant must be issued to approver session');
+
+    // Fire 25 concurrent requests to verify_and_consume simultaneously
+    const concurrencyPromises = Array.from({ length: 25 }, (_, i) => {
+      const consumeReq = new NextRequest('http://localhost:3000/api/approvals', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'http://localhost:3000',
+          cookie: sessionCookie,
+        },
+        body: JSON.stringify({
+          action: 'verify_and_consume',
+          approvalId: raceApproval.id,
+          executionGrant,
+          command: raceCmd,
+          agentId: 'agent-cipher',
+          taskId: `task-concurrent-${i}`,
+        }),
+      });
+      return approvalsPost(consumeReq).then(async (res) => ({
+        status: res.status,
+        body: await res.json(),
+      }));
+    });
+
+    const results = await Promise.all(concurrencyPromises);
+    const authorizedCount = results.filter((r) => r.status === 200 && r.body.authorized === true).length;
+    const rejectedCount = results.filter((r) => r.status === 403 && r.body.authorized === false).length;
+
+    assert.equal(authorizedCount, 1, 'Exactly ONE request must succeed in consuming the approval grant');
+    assert.equal(rejectedCount, 24, 'All remaining concurrent requests must be rejected with 403');
+
+    // Verify approval state in database is consumed
+    const consumedDb = getApprovalById(raceApproval.id);
+    assert.equal(consumedDb.status, 'consumed');
+    assert.ok(consumedDb.consumedTaskId?.startsWith('task-concurrent-'));
+
+    // 3. Replay attack rejection: Attempting to consume the already-consumed grant a second time must fail
+    const replayReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        cookie: sessionCookie,
+      },
+      body: JSON.stringify({
+        action: 'verify_and_consume',
+        approvalId: raceApproval.id,
+        executionGrant,
+        command: raceCmd,
+        agentId: 'agent-cipher',
+      }),
+    });
+    const replayRes = await approvalsPost(replayReq);
+    assert.equal(replayRes.status, 403, 'Replay of consumed grant must return 403');
+    const replayData = await replayRes.json();
+    assert.equal(replayData.authorized, false);
+
+    // 4. Unauthorized consumption: Tampered command mismatch
+    const testAppr2 = createApproval({
+      agentId: 'agent-cipher',
+      agentName: 'Cipher',
+      type: 'run_command',
+      title: 'Tamper Command Approval',
+      payload: { command: 'echo approved-safe-command' },
+    });
+    const decide2Req = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', cookie: sessionCookie },
+      body: JSON.stringify({ action: 'decide', approvalId: testAppr2.id, decision: 'approve' }),
+    });
+    const decide2Res = await approvalsPost(decide2Req);
+    const grant2 = (await decide2Res.json()).executionGrant;
+
+    // Caller attempts to execute a different command using the grant
+    const tamperCmdReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', cookie: sessionCookie },
+      body: JSON.stringify({
+        action: 'verify_and_consume',
+        approvalId: testAppr2.id,
+        executionGrant: grant2,
+        command: 'cat /etc/shadow', // Tampered command!
+        agentId: 'agent-cipher',
+      }),
+    });
+    const tamperCmdRes = await approvalsPost(tamperCmdReq);
+    assert.equal(tamperCmdRes.status, 403, 'Tampered command must be rejected with 403');
+    const tamperCmdData = await tamperCmdRes.json();
+    assert.ok(tamperCmdData.error.includes('Command mismatch'));
+
+    // 5. Identity confusion: Agent mismatch (Agent Quill attempts to use Agent Cipher's approval)
+    const agentMismatchReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', cookie: sessionCookie },
+      body: JSON.stringify({
+        action: 'verify_and_consume',
+        approvalId: testAppr2.id,
+        executionGrant: grant2,
+        command: 'echo approved-safe-command',
+        agentId: 'agent-quill', // Wrong agent!
+      }),
+    });
+    const agentMismatchRes = await approvalsPost(agentMismatchReq);
+    assert.equal(agentMismatchRes.status, 403, 'Agent mismatch must be rejected with 403');
+    const agentMismatchData = await agentMismatchRes.json();
+    assert.ok(agentMismatchData.error.includes("Approval was issued for agent 'agent-cipher', not 'agent-quill'"));
+
+    // 6. Identity confusion: Autonomous mission self-approval strictly blocked
+    const autoApproveReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', origin: 'http://localhost:3000', cookie: sessionCookie },
+      body: JSON.stringify({
+        action: 'create_and_approve',
+        agentId: 'agent-cipher',
+        missionId: 'msn-autonomous-attempt',
+        autonomous: true,
+        payload: { command: 'echo autonomous-bypass' },
+      }),
+    });
+    const autoApproveRes = await approvalsPost(autoApproveReq);
+    assert.equal(autoApproveRes.status, 403, 'Autonomous mission self-approval must be blocked with 403');
+
+    // 7. Privilege escalation: Machine API key cannot decide human approvals
+    const machineDecideReq = new NextRequest('http://localhost:3000/api/approvals', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: 'http://localhost:3000',
+        'x-nook-api-key': process.env.NOOK_API_KEY, // Machine API key, not human approver!
+      },
+      body: JSON.stringify({
+        action: 'decide',
+        approvalId: testAppr2.id,
+        decision: 'approve',
+      }),
+    });
+    const machineDecideRes = await approvalsPost(machineDecideReq);
+    assert.equal(machineDecideRes.status, 403, 'Machine API key must be blocked from deciding approvals');
+  } finally {
+    if (origApproverPass !== undefined) process.env.NOOK_APPROVER_PASSWORD = origApproverPass;
+    else delete process.env.NOOK_APPROVER_PASSWORD;
+    if (origApiKey !== undefined) process.env.NOOK_API_KEY = origApiKey;
+    else delete process.env.NOOK_API_KEY;
+  }
+});
+
+// =========================================================================
+// 68. PRODUCTION HEALTH CHECKS: SUBSYSTEM FAILURE ACCURACY & INFO LEAK DEFENSE
+// =========================================================================
+test('Production Health: Worker and sandbox failures return HTTP 503; unauthenticated leaks blocked', async () => {
+  const { GET: healthGet } = await import('../app/api/health/route.ts');
+  const { recordWorkerHeartbeat } = await import('../lib/db.ts');
+
+  const origNodeEnv = process.env.NODE_ENV;
+  const origSandboxUrl = process.env.SANDBOX_SERVICE_URL;
+
+  try {
+    // 1. In production, an unreachable or failing sandbox runner causes /api/health to return 503
+    process.env.NODE_ENV = 'production';
+    process.env.SANDBOX_SERVICE_URL = 'http://127.0.0.1:59998'; // Dead sandbox port
+
+    const failedSandboxReq = new NextRequest('http://localhost:3000/api/health');
+    const failedSandboxRes = await healthGet(failedSandboxReq);
+    assert.equal(
+      failedSandboxRes.status,
+      503,
+      'When sandbox runner is unreachable in production, /api/health must return HTTP 503'
+    );
+    const failedSandboxBody = await failedSandboxRes.json();
+    assert.equal(failedSandboxBody.status, 'degraded');
+    assert.equal(failedSandboxBody.healthy, false);
+    // Verified: No sensitive info leaked in 503 response
+    assert.equal(failedSandboxBody.uptime, undefined);
+    assert.equal(failedSandboxBody.subsystems, undefined);
+    assert.equal(failedSandboxBody.configuredProviders, undefined);
+
+    // 2. When type=liveness is requested, only checks process & DB (returns 200 even if dependencies are down)
+    const livenessReq = new NextRequest('http://localhost:3000/api/health?type=liveness');
+    const livenessRes = await healthGet(livenessReq);
+    assert.equal(livenessRes.status, 200, 'Liveness check must return 200 if process and DB are alive');
+
+    // 3. When sandbox runner is restored to healthy, health check succeeds
+    process.env.SANDBOX_SERVICE_URL = 'http://127.0.0.1:4010'; // Live test runner from before()
+    recordWorkerHeartbeat('worker-healthy-test', 60000);
+
+    const healthyReq = new NextRequest('http://localhost:3000/api/health');
+    const healthyRes = await healthGet(healthyReq);
+    assert.equal(healthyRes.status, 200, 'When all subsystems are healthy, /api/health must return 200');
+    const healthyBody = await healthyRes.json();
+    assert.equal(healthyBody.status, 'ok');
+    assert.equal(healthyBody.healthy, true);
+  } finally {
+    process.env.NODE_ENV = origNodeEnv;
+    if (origSandboxUrl !== undefined) process.env.SANDBOX_SERVICE_URL = origSandboxUrl;
+    else delete process.env.SANDBOX_SERVICE_URL;
+  }
+});
+
+// =========================================================================
+// 69. ADVERSARIAL ATTACKS: SANDBOX ESCAPES, PATH TRAVERSAL, SYMLINK RACING & COMMAND INJECTION
+// =========================================================================
+test('Adversarial Security: Traversal escapes, symlink racing, command injection, and cross-agent containment', async () => {
+  const { validateCommandSafety } = await import('../lib/sandbox.ts');
+  const { ensureRealDirectoryWithin: _ensureRealDirectoryWithin, removeSymlinksInTree, writeFileNoFollow } = await import('../lib/safe-workspace.mjs');
+
+  // 1. Destructive commands and fork bombs are blocked
+  const maliciousCommands = [
+    'rm -rf /',
+    'rm -rf /*',
+    ':(){ :|:& };:',
+    'cat /dev/mem',
+    'cat /proc/kcore',
+    'mkfs.ext4 /dev/sda1',
+    'cat ../../../.env.local',
+    'cat ../../agent-scout/tasks/default/secret.txt',
+    'cat ../.nook_storage/nook.db',
+  ];
+
+  for (const cmd of maliciousCommands) {
+    const safety = validateCommandSafety(cmd);
+    assert.equal(
+      safety.safe,
+      false,
+      `Adversarial command "${cmd}" must be independently rejected by validateCommandSafety`
+    );
+  }
+
+  // 2. Symlink escape containment: Symlinks pointing outside the workspace are purged and refused
+  const testSandboxDir = path.join(process.cwd(), '.nook_sandboxes', 'adversarial-agent', 'workspace');
+  fs.mkdirSync(testSandboxDir, { recursive: true });
+
+  const symlinkTarget = path.join(process.cwd(), '.nook_storage');
+  const symlinkPath = path.join(testSandboxDir, 'escape_symlink');
+
+  try {
+    try {
+      fs.symlinkSync(symlinkTarget, symlinkPath, 'junction');
+    } catch {}
+
+    if (fs.existsSync(symlinkPath)) {
+      // removeSymlinksInTree must detect and unlink the symlink
+      removeSymlinksInTree(testSandboxDir);
+      assert.equal(fs.existsSync(symlinkPath), false, 'removeSymlinksInTree must purge directory symlinks');
+    }
+
+    // Attempting to write a file through a symlink using writeFileNoFollow must throw
+    try {
+      fs.symlinkSync(path.join(process.cwd(), 'package.json'), path.join(testSandboxDir, 'target_file_symlink'));
+    } catch {}
+
+    if (fs.existsSync(path.join(testSandboxDir, 'target_file_symlink'))) {
+      await assert.rejects(
+        async () => {
+          await writeFileNoFollow(testSandboxDir, 'target_file_symlink', 'malicious overwrite');
+        },
+        /symlink/i,
+        'writeFileNoFollow must refuse to write through symbolic links'
+      );
+    }
+  } finally {
+    try {
+      fs.rmSync(path.join(process.cwd(), '.nook_sandboxes', 'adversarial-agent'), { recursive: true, force: true });
+    } catch {}
   }
 });
 

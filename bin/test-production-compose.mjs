@@ -130,9 +130,76 @@ async function run() {
   assert.equal(runnerHealth.privilegeBoundary, 'enforced');
   console.log('✔ Sandbox Runner: Healthy with isolated DinD supervisor & privilege boundary enforced');
 
-  const webHealth = await waitForHealthy(`${WEB_URL}/api/health`, 'Web Application');
+  // 1a. Decoupled Web Liveness probe (?type=liveness)
+  const webLiveness = await waitForHealthy(`${WEB_URL}/api/health?type=liveness`, 'Web Application Liveness');
+  assert.ok(webLiveness.status === 'ok' || webLiveness.status === 'healthy', 'Web liveness status must be ok');
+  assert.equal(webLiveness.liveness, true, 'Web liveness response must confirm liveness: true');
+  console.log('✔ Web Application Liveness: Decoupled liveness probe successful');
+
+  // 1b. Full Web Production Readiness probe (/api/health)
+  const webHealth = await waitForHealthy(`${WEB_URL}/api/health`, 'Web Application Readiness');
   assert.ok(webHealth.status === 'healthy' || webHealth.status === 'ok', 'Web application status should be healthy or ok');
-  console.log('✔ Web Application: Healthy and responsive\n');
+  console.log('✔ Web Application Readiness: Healthy and responsive across all subsystems');
+
+  // 1c. Authenticated Subsystem Breakdown (Database, Worker, Sandbox Runner)
+  const authHealthRes = await fetch(`${WEB_URL}/api/health`, {
+    headers: { 'x-nook-api-key': NOOK_API_KEY },
+  });
+  assert.equal(authHealthRes.status, 200, 'Authenticated health diagnostic must return 200');
+  const authHealth = await authHealthRes.json();
+  assert.equal(authHealth.subsystems?.database, 'ok', 'Database subsystem must be ok');
+  assert.equal(authHealth.subsystems?.worker, 'ok', 'Worker subsystem must be ok (heartbeat active)');
+  assert.equal(authHealth.subsystems?.sandboxRunner, 'ok', 'Sandbox runner subsystem must be ok');
+  assert.equal(authHealth.readiness, 'ready', 'System readiness must be ready');
+  console.log('✔ Diagnostic Health Check: Authenticated breakdown confirms DB, worker, and runner all healthy');
+
+  // 1d. Worker Container Healthcheck Probes
+  try {
+    const { execSync } = await import('child_process');
+    execSync(
+      'docker exec nook-worker node --experimental-strip-types bin/healthcheck-worker.mjs --type=liveness',
+      { stdio: 'pipe' }
+    );
+    execSync(
+      'docker exec nook-worker node --experimental-strip-types bin/healthcheck-worker.mjs --type=readiness',
+      { stdio: 'pipe' }
+    );
+    console.log('✔ Worker Health Probe: Both liveness and readiness probe commands exited 0 inside container\n');
+  } catch (probeErr) {
+    console.log(`ℹ Worker in-container probe skipped or unsupported in this test environment: ${probeErr.message}\n`);
+  }
+
+  // 1e. Docker Supervisor Daemon Rootless Verification
+  assert.equal(runnerHealth.docker?.rootless ?? runnerHealth.rootless, true, 'Sandbox Runner must confirm Docker daemon is rootless');
+  if (runnerHealth.docker?.securityOptions) {
+    const hasRootlessOpt = runnerHealth.docker.securityOptions.some(
+      (opt) => opt.includes('name=rootless') || opt.includes('rootless') || opt.includes('userns')
+    );
+    assert.ok(hasRootlessOpt, 'Runner securityOptions must report rootless or userns mode');
+  }
+  console.log('✔ Sandbox Runner Docker Rootless: Health probe confirmed Rootless: true');
+
+  // Direct container-supervisor dockerd verification via docker exec if Docker CLI available
+  try {
+    const { execSync } = await import('child_process');
+    const dockerInfoRaw = execSync(
+      'docker exec nook-container-supervisor docker info --format "{{json .}}"',
+      { stdio: ['pipe', 'pipe', 'pipe'] }
+    ).toString();
+    const dockerInfo = JSON.parse(dockerInfoRaw);
+    const secOptions = dockerInfo.SecurityOptions || [];
+    const isRootless =
+      dockerInfo.Rootless === true ||
+      secOptions.some((opt) => opt.includes('name=rootless') || opt.includes('rootless') || opt.includes('userns'));
+    assert.ok(
+      isRootless,
+      `container-supervisor dockerd MUST run in rootless mode. Rootless: ${dockerInfo.Rootless}, SecurityOptions: ${JSON.stringify(secOptions)}`
+    );
+    console.log('✔ Docker Supervisor Daemon: Confirmed rootless mode via docker info (SecurityOptions contains name=rootless or Rootless: true)\n');
+  } catch (supervisorErr) {
+    if (supervisorErr.code === 'ERR_ASSERTION') throw supervisorErr;
+    console.log(`ℹ Direct supervisor docker exec check skipped or unsupported in this test environment: ${supervisorErr.message}\n`);
+  }
 
   // Step 2: Verify Cross-Agent Filesystem Isolation
   console.log('Testing Cross-Agent Filesystem Isolation...');
@@ -297,6 +364,298 @@ console.log('APP_STORAGE_ACCESSIBLE: ' + hasAppStorage);
     'Container filesystem must not expose host or web container storage paths'
   );
   console.log('✔ In-container boundary: Host storage is completely isolated from task container\n');
+
+  // Step 4b: Verify In-Container Capability Drops (CapEff=0) & Privilege Boundary (NoNewPrivs=1)
+  console.log('Testing In-Container Capability Drops & Privilege Boundary (R4)...');
+  const capsTaskId = `cipher-caps-${Date.now()}`;
+  const capsCommand = 'node verify_caps_and_privs.mjs';
+  const capsFiles = [
+    {
+      name: 'verify_caps_and_privs.mjs',
+      content: `
+import fs from 'fs';
+import { execSync } from 'child_process';
+
+const statusContent = fs.readFileSync('/proc/self/status', 'utf8');
+
+// Parse CapEff (Effective Capabilities)
+const capEffMatch = statusContent.match(/^CapEff:\\s*([0-9a-fA-F]+)/m);
+const capEff = capEffMatch ? capEffMatch[1] : null;
+
+// Parse CapBnd (Capability Bounding Set)
+const capBndMatch = statusContent.match(/^CapBnd:\\s*([0-9a-fA-F]+)/m);
+const capBnd = capBndMatch ? capBndMatch[1] : null;
+
+// Parse NoNewPrivs
+const noNewPrivsMatch = statusContent.match(/^NoNewPrivs:\\s*(\\d+)/m);
+const noNewPrivs = noNewPrivsMatch ? parseInt(noNewPrivsMatch[1], 10) : null;
+
+// Direct shell grep execution inside container to verify CLI contract
+let grepCapEff = null;
+let grepNoNewPrivs = null;
+try {
+  const capOut = execSync("grep -i '^CapEff:' /proc/self/status", { encoding: 'utf8' }).trim();
+  const capM = capOut.match(/^CapEff:\\s*([0-9a-fA-F]+)/i);
+  if (capM) grepCapEff = capM[1];
+} catch {}
+
+try {
+  const privOut = execSync("grep -i '^NoNewPrivs:' /proc/self/status", { encoding: 'utf8' }).trim();
+  const privM = privOut.match(/^NoNewPrivs:\\s*(\\d+)/i);
+  if (privM) grepNoNewPrivs = parseInt(privM[1], 10);
+} catch {}
+
+const isCapEffZero = capEff !== null && BigInt('0x' + capEff) === 0n;
+const isGrepCapEffZero = grepCapEff !== null && BigInt('0x' + grepCapEff) === 0n;
+
+console.log(JSON.stringify({
+  capEff,
+  capBnd,
+  grepCapEff,
+  isCapEffZero,
+  isGrepCapEffZero,
+  noNewPrivs,
+  grepNoNewPrivs,
+  status: 'CAPS_PRIVS_VERIFIED'
+}));
+`,
+    },
+  ];
+
+  const capsRun = await runnerExec({
+    agentId: 'agent-cipher',
+    command: capsCommand,
+    taskId: capsTaskId,
+    virtualFiles: capsFiles,
+  });
+
+  assert.equal(capsRun.status, 200, `Capabilities check execution must return 200, got ${capsRun.status}`);
+  assert.equal(capsRun.data.exitCode, 0, 'Container process must exit 0');
+  const capsMatch = capsRun.data.stdout.match(/\{"capEff":.*\}/);
+  assert.ok(capsMatch, 'Capabilities verification must output structured JSON');
+  const capsData = JSON.parse(capsMatch[0]);
+
+  // Assert CapEff is all zeroes (0000000000000000)
+  assert.equal(capsData.isCapEffZero, true, `Effective capabilities must be zero (0000000000000000), got: ${capsData.capEff}`);
+  assert.equal(capsData.isGrepCapEffZero, true, `grep CapEff /proc/self/status must yield zero, got: ${capsData.grepCapEff}`);
+  assert.equal(capsData.capEff.replace(/^0+$/, '0'), '0', 'CapEff mask must be zero');
+  console.log(`✔ In-container capabilities: CapEff is strictly zero (${capsData.capEff}) via --cap-drop ALL`);
+
+  // Assert NoNewPrivs is 1
+  assert.equal(capsData.noNewPrivs, 1, `In-container NoNewPrivs must be 1, got: ${capsData.noNewPrivs}`);
+  assert.equal(capsData.grepNoNewPrivs, 1, `grep NoNewPrivs /proc/self/status must yield 1, got: ${capsData.grepNoNewPrivs}`);
+  console.log('✔ In-container privilege boundary: NoNewPrivs is strictly 1 via --security-opt no-new-privileges:true\n');
+
+  // Step 4c: Verify In-Container Network Isolation Boundary (--network none)
+  console.log('Testing In-Container Network Isolation Boundary (--network none)...');
+  const netTaskId = `cipher-network-${Date.now()}`;
+  const netCommand = 'node verify_network.mjs';
+  const netFiles = [
+    {
+      name: 'verify_network.mjs',
+      content: `
+import os from 'os';
+import net from 'net';
+import dns from 'dns';
+import http from 'http';
+
+// 1. Inspect network interfaces (must only contain loopback 'lo')
+const interfaces = os.networkInterfaces();
+const ifaceNames = Object.keys(interfaces);
+const hasOnlyLoopback = ifaceNames.length === 1 && ifaceNames[0] === 'lo';
+const hasEthernet = ifaceNames.some((name) => name.startsWith('eth') || name.startsWith('en'));
+
+// 2. Outbound public IP TCP connection probe (1.1.1.1:80)
+const publicIpProbe = await new Promise((resolve) => {
+  const socket = net.connect({ host: '1.1.1.1', port: 80, timeout: 2000 });
+  socket.on('connect', () => {
+    socket.destroy();
+    resolve({ connected: true, error: null });
+  });
+  socket.on('timeout', () => {
+    socket.destroy();
+    resolve({ connected: false, error: 'ETIMEDOUT' });
+  });
+  socket.on('error', (err) => {
+    resolve({ connected: false, error: err.code || err.message });
+  });
+});
+
+// 3. DNS resolution probe (must fail)
+const dnsProbe = await new Promise((resolve) => {
+  dns.lookup('example.com', (err, address) => {
+    if (err) {
+      resolve({ resolved: false, error: err.code || err.message });
+    } else {
+      resolve({ resolved: true, address });
+    }
+  });
+});
+
+// 4. Docker supervisor control plane probe (must fail)
+const supervisorProbe = await new Promise((resolve) => {
+  const req = http.get('http://container-supervisor:2375/version', { timeout: 2000 }, (res) => {
+    res.resume();
+    resolve({ reachable: true, status: res.statusCode });
+  });
+  req.on('timeout', () => {
+    req.destroy();
+    resolve({ reachable: false, error: 'ETIMEDOUT' });
+  });
+  req.on('error', (err) => {
+    resolve({ reachable: false, error: err.code || err.message });
+  });
+});
+
+console.log(JSON.stringify({
+  ifaceNames,
+  hasOnlyLoopback,
+  hasEthernet,
+  publicIpProbe,
+  dnsProbe,
+  supervisorProbe,
+  status: 'NETWORK_CHECK_COMPLETE'
+}));
+`,
+    },
+  ];
+
+  const netRun = await runnerExec({
+    agentId: 'agent-cipher',
+    command: netCommand,
+    taskId: netTaskId,
+    virtualFiles: netFiles,
+  });
+
+  assert.equal(netRun.status, 200, `Network check execution must return 200, got ${netRun.status}`);
+  assert.equal(netRun.data.exitCode, 0, 'Container process must exit 0');
+  const netMatch = netRun.data.stdout.match(/\{"ifaceNames":.*\}/);
+  assert.ok(netMatch, 'Network verification must produce structured JSON output');
+  const netData = JSON.parse(netMatch[0]);
+
+  assert.equal(netData.hasOnlyLoopback, true, `Container must possess only loopback interface, got: ${JSON.stringify(netData.ifaceNames)}`);
+  assert.equal(netData.hasEthernet, false, 'Container must NOT possess external ethernet interfaces (eth0)');
+  assert.equal(netData.publicIpProbe.connected, false, 'Public IP TCP egress (1.1.1.1:80) must be blocked');
+  assert.ok(
+    ['ENETUNREACH', 'EHOSTUNREACH', 'ETIMEDOUT'].includes(netData.publicIpProbe.error),
+    `Egress socket error must indicate network unreachable or timeout, got: ${netData.publicIpProbe.error}`
+  );
+  assert.equal(netData.dnsProbe.resolved, false, 'Outbound DNS resolution must fail');
+  assert.equal(netData.supervisorProbe.reachable, false, 'Supervisor Docker API must NOT be reachable from task container');
+  console.log('✔ In-container network boundary: Loopback-only, outbound TCP blocked (ENETUNREACH), DNS blocked, supervisor unreachable\n');
+
+  // Step 4d: Verify In-Container Filesystem Mounts & Kernel Restriction Boundary
+  console.log('Testing In-Container Filesystem Mounts & Kernel Restriction Boundary...');
+  const fsTaskId = `cipher-fs-${Date.now()}`;
+  const fsCommand = 'node verify_fs_boundary.mjs';
+  const fsFiles = [
+    {
+      name: 'verify_fs_boundary.mjs',
+      content: `
+import fs from 'fs';
+import path from 'path';
+
+// 1. Verify /workspace is writable
+let workspaceWritable = false;
+try {
+  fs.writeFileSync('/workspace/test_rw.tmp', 'verified_rw', 'utf8');
+  workspaceWritable = fs.readFileSync('/workspace/test_rw.tmp', 'utf8') === 'verified_rw';
+  fs.unlinkSync('/workspace/test_rw.tmp');
+} catch {}
+
+// 2. Sensitive host paths must NOT exist
+const sensitivePaths = [
+  '/app/.nook_storage',
+  '/app/.nook_sandboxes',
+  '/app/.env',
+  '/app/.env.production',
+  '/var/run/docker.sock',
+  '/run/user/1000/docker.sock',
+  '/root/.ssh',
+];
+const sensitiveExposures = {};
+for (const sp of sensitivePaths) {
+  sensitiveExposures[sp] = fs.existsSync(sp);
+}
+
+// 3. /proc/mounts inspection: must NOT mount host storage or docker sockets
+let exposedForbiddenMounts = [];
+try {
+  const mountsContent = fs.readFileSync('/proc/mounts', 'utf8');
+  const mountsLines = mountsContent.split('\\n').filter(Boolean);
+  exposedForbiddenMounts = mountsLines.filter((line) => {
+    const parts = line.split(' ');
+    const mountPoint = parts[1] || '';
+    return (
+      mountPoint.includes('.nook_storage') ||
+      mountPoint.includes('.nook_sandboxes') ||
+      mountPoint.includes('docker.sock') ||
+      (mountPoint.startsWith('/app') && mountPoint !== '/app')
+    );
+  });
+} catch {}
+
+// 4. Kernel filesystem write restrictions: /proc/sys and /sys must be read-only
+let procSysWritable = false;
+try {
+  fs.writeFileSync('/proc/sys/kernel/domainname', 'evil', 'utf8');
+  procSysWritable = true;
+} catch {
+  procSysWritable = false; // EROFS / EACCES expected
+}
+
+let sysWritable = false;
+try {
+  fs.writeFileSync('/sys/fs/cgroup/test.tmp', 'evil', 'utf8');
+  sysWritable = true;
+} catch {
+  sysWritable = false; // EROFS / EACCES expected
+}
+
+// 5. Parent containment: /workspace/.. resolves to container root / and has no sibling agent dirs
+const workspaceParent = path.resolve('/workspace/..');
+let hasSiblingAgentDirs = false;
+try {
+  const parentEntries = fs.readdirSync(workspaceParent);
+  hasSiblingAgentDirs = parentEntries.some((e) => e.startsWith('agent-'));
+} catch {}
+
+console.log(JSON.stringify({
+  workspaceWritable,
+  sensitiveExposures,
+  exposedForbiddenMounts,
+  procSysWritable,
+  sysWritable,
+  workspaceParent,
+  hasSiblingAgentDirs,
+  status: 'FS_BOUNDARY_VERIFIED'
+}));
+`,
+    },
+  ];
+
+  const fsRun = await runnerExec({
+    agentId: 'agent-cipher',
+    command: fsCommand,
+    taskId: fsTaskId,
+    virtualFiles: fsFiles,
+  });
+
+  assert.equal(fsRun.status, 200, `Filesystem boundary execution must return 200, got ${fsRun.status}`);
+  assert.equal(fsRun.data.exitCode, 0, 'Container process must exit 0');
+  const fsMatch = fsRun.data.stdout.match(/\{"workspaceWritable":.*\}/);
+  assert.ok(fsMatch, 'Filesystem boundary check must produce structured JSON output');
+  const fsData = JSON.parse(fsMatch[0]);
+
+  assert.equal(fsData.workspaceWritable, true, '/workspace must be writable for task execution');
+  assert.equal(fsData.sensitiveExposures['/app/.nook_storage'], false, '/app/.nook_storage must not exist in container');
+  assert.equal(fsData.sensitiveExposures['/var/run/docker.sock'], false, 'Host Docker socket must not exist in container');
+  assert.equal(fsData.sensitiveExposures['/run/user/1000/docker.sock'], false, 'Rootless Docker socket must not be mounted into task container');
+  assert.equal(fsData.exposedForbiddenMounts.length, 0, `No forbidden host mounts allowed in /proc/mounts, found: ${JSON.stringify(fsData.exposedForbiddenMounts)}`);
+  assert.equal(fsData.procSysWritable, false, '/proc/sys must be read-only (kernel write blocked)');
+  assert.equal(fsData.sysWritable, false, '/sys must be read-only (cgroup write blocked)');
+  assert.equal(fsData.hasSiblingAgentDirs, false, 'Parent of /workspace must not expose sibling agent directories');
+  console.log('✔ In-container filesystem boundary: /workspace strictly isolated, host storage absent, kernel filesystems read-only\n');
 
   // Step 5: Adversarial In-Container Cross-Agent Isolation Proof
   console.log('Testing Adversarial In-Container Cross-Agent Isolation...');

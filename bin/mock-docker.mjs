@@ -14,12 +14,50 @@ if (args.length === 0 || args[0] === 'version') {
   process.exit(0);
 }
 
+if (args[0] === 'info') {
+  const isJson = args.some((a) => a.includes('json') || a.includes('{{'));
+  if (isJson || args.includes('--format')) {
+    const infoPayload = {
+      ID: 'mock-docker-daemon',
+      ServerVersion: '27.0.0-mock',
+      Rootless: true,
+      SecurityOptions: [
+        'name=seccomp,profile=default',
+        'name=rootless',
+      ],
+      OperatingSystem: 'Linux (mock)',
+      OSType: 'linux',
+      Architecture: 'x86_64',
+    };
+    process.stdout.write(JSON.stringify(infoPayload) + '\n');
+  } else {
+    process.stdout.write(`Client:
+ Version:    27.0.0-mock
+ Context:    default
+
+Server:
+ Server Version: 27.0.0-mock
+ Security Options:
+  seccomp
+   Profile: default
+  rootless
+ Rootless: true
+`);
+  }
+  process.exit(0);
+}
+
 if (args[0] === 'volume' && args[1] === 'inspect') {
   const volName = args[2] || 'nook_sandboxes';
   process.stdout.write(JSON.stringify([{
     Name: volName,
     Mountpoint: path.resolve(process.cwd(), '.nook_sandboxes'),
   }]) + '\n');
+  process.exit(0);
+}
+
+if (args[0] === 'image' && args[1] === 'inspect') {
+  process.stdout.write(JSON.stringify([{ Id: 'sha256:mocknode22alpine', RepoTags: ['node:22-alpine'] }]) + '\n');
   process.exit(0);
 }
 

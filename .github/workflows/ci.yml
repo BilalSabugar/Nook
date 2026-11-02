@@ -14,6 +14,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -42,8 +44,14 @@ jobs:
       - name: Run unit & integration test suite
         run: npm test
 
+      - name: Run automated penetration testing suite
+        run: npm run pentest
+
       - name: Build Next.js application
         run: npm run build
+
+      - name: Run release verification & integrity gate
+        run: npm run verify:release
 
   compose-e2e:
     name: Production Docker Compose Integration
@@ -56,6 +64,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -79,10 +89,13 @@ jobs:
         run: docker compose build
 
       - name: Start Production Stack with Docker Compose
-        run: docker compose up -d
+        run: docker compose up -d --wait --wait-timeout 120
 
       - name: Preload Task Sandbox Image into Supervisor
-        run: docker save node:22-alpine | docker exec -i nook-container-supervisor docker load
+        run: |
+          timeout 30 bash -c 'until docker exec nook-container-supervisor docker info > /dev/null 2>&1; do sleep 1; done'
+          docker save node:22-alpine | docker exec -i nook-container-supervisor docker load
+          docker exec nook-container-supervisor docker image inspect node:22-alpine > /dev/null
 
       - name: Run Production Integration & Cross-Agent Isolation Verification
         run: node bin/test-production-compose.mjs

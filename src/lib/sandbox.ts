@@ -1,4 +1,5 @@
 import { spawn } from 'child_process';
+import crypto from 'crypto';
 import path from 'path';
 import { logAuditEvent } from './db.ts';
 import { createSandboxExecutionTicket } from './sandbox-ticket.ts';
@@ -103,22 +104,36 @@ const SENSITIVE_PATTERNS = [
   /\/dev\/(mem|kmem|port)/i,
   /\/proc\/kcore/i,
   /C:\\Windows\\System32\\config/i,
+  /encryption\.salt/i,
+  /nook\.db/i,
 ];
 
 /**
  * Checks if Docker container runtime is available on the host system.
  */
 let dockerAvailableCache: boolean | null = null;
+export function resetDockerAvailableCache(): void {
+  dockerAvailableCache = null;
+}
+
 async function isDockerAvailable(): Promise<boolean> {
-  if (dockerAvailableCache !== null) return dockerAvailableCache;
   if (process.env.NOOK_DISABLE_DOCKER === 'true') {
-    dockerAvailableCache = false;
     return false;
   }
+  if (dockerAvailableCache !== null) return dockerAvailableCache;
   try {
     // Fast check: verify Docker daemon is responsive AND node:22-alpine image is locally cached.
     // Uses direct spawnBuffer without shell to avoid host shell invocation.
-    const res = await spawnBuffer('docker', ['image', 'inspect', 'node:22-alpine'], { timeout: 1500 });
+    const dockerBin = process.env.DOCKER_BIN || 'docker';
+    const dockerPrefix = process.env.DOCKER_ARGS_PREFIX ? [process.env.DOCKER_ARGS_PREFIX] : [];
+    const inspectArgs = [...dockerPrefix, 'image', 'inspect', 'node:22-alpine'];
+    const res = await spawnBuffer(dockerBin, inspectArgs, {
+      timeout: 1500,
+      env: {
+        ...process.env,
+        ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}),
+      },
+    });
     dockerAvailableCache = res.exitCode === 0 && res.stdout.length > 0;
   } catch {
     dockerAvailableCache = false;
@@ -144,7 +159,7 @@ export function validateCommandSafety(cleanCmd: string, _agentId: string = 'agen
   }
 
   // Reject traversal escaping agent root
-  if (/\.\.[\/\\]/.test(cleanCmd)) {
+  if (/\.\.[\/\\]/.test(cleanCmd) || /\.\.(?:\s|$)/.test(cleanCmd)) {
     return {
       safe: false,
       reason: 'Security violation: Directory traversal (..) escaping agent workspace is strictly blocked.',
@@ -320,24 +335,37 @@ export async function executeSandboxedCommand(
   const hasDocker = await isDockerAvailable();
   if (hasDocker) {
     try {
+      const containerName = `nook_direct_${safeAgentId}_${Date.now()}_${crypto.randomBytes(4).toString('hex')}`;
+      const dockerBin = process.env.DOCKER_BIN || 'docker';
+      const dockerPrefix = process.env.DOCKER_ARGS_PREFIX ? [process.env.DOCKER_ARGS_PREFIX] : [];
+      const verifiedCmd = `if [ ! -d /workspace ]; then echo "FATAL: Workspace mapping verification failed: /workspace not found" >&2; exit 127; fi; cd /workspace && ${cleanCmd}`;
+
       // Ephemeral, network-isolated, per-task container
       const dockerArgs = [
+        ...dockerPrefix,
         'run',
         '--rm',
+        '--name', containerName,
         '--network', 'none', // Network-level egress isolation
-        '--memory', '256m', // 256MB memory cap
+        '--memory', '128m', // 128MB memory cap
         '--cpus', '1.0', // CPU quota
-        '--pids-limit', '64', // Process fork bomb protection
+        '--pids-limit', '32', // Process fork bomb protection
+        '--cap-drop', 'ALL',
+        '--security-opt', 'no-new-privileges:true',
         '-v', `${taskWorkspaceDir}:/workspace:rw`,
         '-w', '/workspace',
         'node:22-alpine',
-        'sh', '-c', cleanCmd,
+        'sh', '-c', verifiedCmd,
       ];
 
       // Execute docker directly via spawnBuffer: zero shell interpolation on host
-      const dockerRes = await spawnBuffer('docker', dockerArgs, {
+      const dockerRes = await spawnBuffer(dockerBin, dockerArgs, {
         timeout: timeoutMs,
         maxBuffer,
+        env: {
+          ...process.env,
+          ...(process.env.DOCKER_HOST ? { DOCKER_HOST: process.env.DOCKER_HOST } : {}),
+        },
       });
 
       if (dockerRes.exitCode === 0 || (dockerRes.stdout && !dockerRes.stderr.includes('Error response from daemon'))) {

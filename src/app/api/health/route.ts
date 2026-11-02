@@ -11,8 +11,17 @@ export async function GET(req: NextRequest) {
     dbStatus = 'unavailable';
   }
 
+  // Liveness check vs full production readiness:
+  const isLivenessOnly =
+    req.nextUrl.searchParams.get('type') === 'liveness' ||
+    req.nextUrl.searchParams.get('liveness') === 'true';
+
+  const auth = validateApiRequest(req);
+
+  // For unauthenticated liveness probes, only process/database liveness is required.
+  // Avoid outbound sandbox-runner network calls or worker lease inspections.
   let runnerStatus: 'ok' | 'unhealthy' | 'unreachable' | 'not_configured' = 'not_configured';
-  if (process.env.SANDBOX_SERVICE_URL) {
+  if (process.env.SANDBOX_SERVICE_URL && (!isLivenessOnly || auth.authorized)) {
     try {
       const res = await fetch(`${process.env.SANDBOX_SERVICE_URL}/health`, {
         signal: AbortSignal.timeout(1500),
@@ -23,21 +32,20 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const heartbeat = getWorkerHeartbeatStatus(60000);
+  const heartbeat = (!isLivenessOnly || auth.authorized)
+    ? getWorkerHeartbeatStatus(60000)
+    : { active: false, status: 'not_started' as const };
   const workerStatus = heartbeat.status;
-
-  // Liveness check vs full production readiness:
-  const isLivenessOnly =
-    req.nextUrl.searchParams.get('type') === 'liveness' ||
-    req.nextUrl.searchParams.get('liveness') === 'true';
 
   // In production or when configured, worker and sandbox runner are critical dependencies:
   const isProd = process.env.NODE_ENV === 'production';
   const requireSandbox =
     req.nextUrl.searchParams.get('requireSandbox') === 'true' ||
+    req.nextUrl.searchParams.get('type') === 'readiness' ||
     Boolean(process.env.SANDBOX_SERVICE_URL);
   const requireWorker =
     req.nextUrl.searchParams.get('requireWorker') === 'true' ||
+    req.nextUrl.searchParams.get('type') === 'readiness' ||
     process.env.NOOK_DISABLE_WEB_WORKER === 'true' ||
     isProd;
 
@@ -49,6 +57,7 @@ export async function GET(req: NextRequest) {
   // P1 Fix: Production health check accuracy
   // In production or full readiness check, failure of DB, worker, or sandbox runner causes
   // health check to fail with HTTP 503 so Docker/Kubernetes health checks accurately detect failures.
+  // Liveness probes query only database connectivity (process and storage liveness).
   const isHealthy =
     dbStatus === 'ok' &&
     (isLivenessOnly || (sandboxReady && workerReady));
@@ -56,13 +65,11 @@ export async function GET(req: NextRequest) {
   // P2 Fix: Excessive information exposure prevention
   // Unauthenticated public health probes receive only minimal, non-identifying health status
   // without revealing uptime, worker details, configured AI providers, or internal feature flags.
-  const auth = validateApiRequest(req);
   if (!auth.authorized) {
     return NextResponse.json(
-      {
-        status: isHealthy ? 'ok' : 'degraded',
-        healthy: isHealthy,
-      },
+      isHealthy
+        ? { status: 'ok', healthy: true, ...(isLivenessOnly ? { liveness: true } : {}) }
+        : { status: 'degraded', healthy: false },
       {
         status: isHealthy ? 200 : 503,
         headers: {

@@ -124,39 +124,42 @@ function computeCommandHash(cmd) {
 }
 
 const PROTECTED_SYSTEM_PATTERNS = [
-  /\/\.nook_storage/i,
-  /\/\.env/i,
-  /\/etc\/shadow/i,
-  /\/etc\/master\.passwd/i,
+  /\.env(\..+)?/i,
+  /\.nook_storage/i,
+  /\.git\/(config|credentials|HEAD)/i,
+  /\.ssh/i,
+  /\.aws/i,
+  /id_rsa/i,
+  /\/etc\/(passwd|shadow|master\.passwd)/i,
   /\/proc\/kcore/i,
-  /\/dev\/mem/i,
+  /\/dev\/(mem|kmem|port)/i,
   /encryption\.salt/i,
   /nook\.db/i,
+  /C:\\Windows\\System32\\config/i,
 ];
 
 /**
  * Validates command against directory traversal, destructive commands, and secret inspection.
  */
 function validateRunnerCommandSafety(cleanCmd) {
-  // Reject directory traversal escaping workspace jail
-  if (/\.\.[\/\\]/.test(cleanCmd)) {
-    if (/(?:cat|type|ls|dir|cp|copy|mv|move|find|head|tail|grep|more|less|rm|del)\s+.*?\.\.[\/\\]/i.test(cleanCmd) ||
-        /\.\.[\/\\]\.\.[\/\\]/.test(cleanCmd) ||
-        /cd\s+\.\./i.test(cleanCmd)) {
-      return {
-        safe: false,
-        reason: 'Security violation: Directory traversal (..) escaping task sandbox boundary is strictly blocked.',
-      };
-    }
-  }
-
   // Cross-agent boundary check
-  if (/(?:\.\.[\/\\])+agent-/i.test(cleanCmd) ||
-      /\/tasks\/[a-zA-Z0-9_-]+\/\.\./i.test(cleanCmd) ||
-      /\.nook_sandboxes[\/\\]+[a-zA-Z0-9_-]+/i.test(cleanCmd)) {
+  if (
+    /(?:\.\.[\/\\])+agent-/i.test(cleanCmd) ||
+    /\/tasks\/[a-zA-Z0-9_-]+\/\.\./i.test(cleanCmd) ||
+    /\.nook_sandboxes[\/\\]+[a-zA-Z0-9_-]+/i.test(cleanCmd) ||
+    /\b(?:agent-[a-zA-Z0-9_-]+[\/\\]+tasks)/i.test(cleanCmd)
+  ) {
     return {
       safe: false,
       reason: 'Security violation: Cross-agent filesystem access or sandbox escape blocked.',
+    };
+  }
+
+  // Reject unconditional directory traversal escaping workspace jail
+  if (/\.\.[\/\\]/.test(cleanCmd) || /\.\.(?:\s|$)/.test(cleanCmd)) {
+    return {
+      safe: false,
+      reason: 'Security violation: Directory traversal (..) escaping task sandbox boundary is strictly blocked.',
     };
   }
 
@@ -369,6 +372,118 @@ function spawnIsolatedBuffer(executable, args, options = {}) {
   });
 }
 
+function getDockerConfig() {
+  const dockerBin = process.env.DOCKER_BIN || 'docker';
+  const dockerPrefix = process.env.DOCKER_ARGS_PREFIX ? [process.env.DOCKER_ARGS_PREFIX] : [];
+  const dockerSpawnEnv = {
+    PATH: process.env.PATH || '',
+    PATHEXT: process.env.PATHEXT || '',
+    SYSTEMROOT: process.env.SYSTEMROOT || '',
+    COMSPEC: process.env.COMSPEC || '',
+    DOCKER_HOST: process.env.DOCKER_HOST || '',
+    DOCKER_TLS_VERIFY: process.env.DOCKER_TLS_VERIFY || '',
+    DOCKER_CERT_PATH: process.env.DOCKER_CERT_PATH || '',
+  };
+  return { dockerBin, dockerPrefix, dockerSpawnEnv };
+}
+
+let lastDockerProbeResult = null;
+let lastDockerProbeTime = 0;
+const DOCKER_PROBE_CACHE_TTL_MS = 2500;
+
+async function probeDockerDaemon() {
+  const now = Date.now();
+  if (lastDockerProbeResult && (now - lastDockerProbeTime < DOCKER_PROBE_CACHE_TTL_MS)) {
+    return lastDockerProbeResult;
+  }
+
+  if (process.env.NOOK_DISABLE_DOCKER === 'true') {
+    const disabledResult = {
+      available: false,
+      rootless: false,
+      serverVersion: 'disabled',
+      securityOptions: [],
+      error: 'Docker explicitly disabled via NOOK_DISABLE_DOCKER',
+    };
+    lastDockerProbeResult = disabledResult;
+    lastDockerProbeTime = now;
+    return disabledResult;
+  }
+
+  const { dockerBin, dockerPrefix, dockerSpawnEnv } = getDockerConfig();
+
+  try {
+    const jsonRes = await spawnIsolatedBuffer(
+      dockerBin,
+      [...dockerPrefix, 'info', '--format', '{{json .}}'],
+      { timeout: 3000, env: dockerSpawnEnv }
+    );
+
+    if (jsonRes.exitCode === 0 && jsonRes.stdout) {
+      try {
+        const info = JSON.parse(jsonRes.stdout.trim());
+        const securityOptions = Array.isArray(info.SecurityOptions) ? info.SecurityOptions : [];
+        const isRootless = Boolean(
+          info.Rootless === true ||
+          securityOptions.some((opt) => typeof opt === 'string' && (opt.includes('rootless') || opt.includes('userns')))
+        );
+
+        const probeResult = {
+          available: true,
+          rootless: isRootless,
+          serverVersion: info.ServerVersion || 'standard',
+          securityOptions,
+        };
+        lastDockerProbeResult = probeResult;
+        lastDockerProbeTime = now;
+        return probeResult;
+      } catch {
+        // Fallback to text parsing
+      }
+    }
+
+    // Fallback: try plain docker info
+    const fallbackRes = await spawnIsolatedBuffer(
+      dockerBin,
+      [...dockerPrefix, 'info'],
+      { timeout: 3000, env: dockerSpawnEnv }
+    );
+
+    if (fallbackRes.exitCode === 0) {
+      const text = (fallbackRes.stdout + '\n' + fallbackRes.stderr).toLowerCase();
+      const isRootless = text.includes('rootless') || text.includes('name=rootless') || text.includes('userns');
+      const probeResult = {
+        available: true,
+        rootless: isRootless,
+        serverVersion: 'standard',
+        securityOptions: isRootless ? ['name=rootless'] : [],
+      };
+      lastDockerProbeResult = probeResult;
+      lastDockerProbeTime = now;
+      return probeResult;
+    }
+
+    const failedResult = {
+      available: false,
+      rootless: false,
+      error: (fallbackRes.stderr || jsonRes.stderr || 'docker info exited with non-zero code').trim(),
+      exitCode: fallbackRes.exitCode,
+    };
+    lastDockerProbeResult = failedResult;
+    lastDockerProbeTime = now;
+    return failedResult;
+  } catch (err) {
+    const errorResult = {
+      available: false,
+      rootless: false,
+      error: err.message,
+    };
+    lastDockerProbeResult = errorResult;
+    lastDockerProbeTime = now;
+    return errorResult;
+  }
+}
+
 /**
  * Executes a task inside an isolated container with explicit, verified workspace mapping.
  *
@@ -527,18 +642,46 @@ async function executeContainerizedTask({
 }
 
 const server = http.createServer(async (req, res) => {
-  // Health check
+  // Health check with dynamic Docker daemon verification
   if (req.method === 'GET' && (req.url === '/health' || req.url === '/api/health')) {
     const isDockerHostConfigured = Boolean(process.env.DOCKER_HOST);
     const supervisorType = isDockerHostConfigured ? 'isolated_dind_supervisor' : 'local_supervisor';
-    res.writeHead(200, { 'Content-Type': 'application/json' });
+    const isProduction = process.env.NODE_ENV === 'production';
+    const isDockerDisabled = process.env.NOOK_DISABLE_DOCKER === 'true';
+
+    const dockerProbe = await probeDockerDaemon();
+
+    let isHealthy = false;
+    if (isDockerDisabled) {
+      isHealthy = !isProduction && !isDockerHostConfigured;
+    } else if (isDockerHostConfigured || isProduction) {
+      isHealthy = Boolean(dockerProbe.available && dockerProbe.rootless);
+    } else {
+      isHealthy = Boolean(dockerProbe.available);
+    }
+
+    const statusCode = isHealthy ? 200 : 503;
+    const privilegeMode = dockerProbe.rootless
+      ? 'isolated_dind'
+      : (dockerProbe.available ? 'standard_docker' : 'unavailable');
+    const privilegeBoundary = dockerProbe.rootless ? 'enforced' : (isProduction || isDockerHostConfigured ? 'breached' : 'unverified');
+
+    res.writeHead(statusCode, { 'Content-Type': 'application/json' });
     res.end(JSON.stringify({
-      status: 'healthy',
+      status: isHealthy ? 'healthy' : 'unhealthy',
       runner: 'dedicated_sandbox_runner',
       supervisor: supervisorType,
-      privilegeMode: 'isolated_dind',
-      privilegeBoundary: 'enforced',
+      privilegeMode,
+      privilegeBoundary,
       authRequired: true,
+      rootless: dockerProbe.rootless,
+      docker: {
+        available: dockerProbe.available,
+        rootless: dockerProbe.rootless,
+        serverVersion: dockerProbe.serverVersion || 'standard',
+        securityOptions: dockerProbe.securityOptions || [],
+        ...(dockerProbe.error ? { error: dockerProbe.error } : {}),
+      },
       time: new Date().toISOString(),
     }));
     return;
@@ -685,29 +828,12 @@ const server = http.createServer(async (req, res) => {
         // Fallback to shared process execution inside the runner container is completely removed.
         // If container execution is unavailable, execution is strictly denied.
         let result;
-        const dockerBin = process.env.DOCKER_BIN || 'docker';
-        const dockerPrefix = process.env.DOCKER_ARGS_PREFIX ? [process.env.DOCKER_ARGS_PREFIX] : [];
-        const dockerSpawnEnv = {
-          PATH: process.env.PATH || '',
-          PATHEXT: process.env.PATHEXT || '',
-          SYSTEMROOT: process.env.SYSTEMROOT || '',
-          COMSPEC: process.env.COMSPEC || '',
-          DOCKER_HOST: process.env.DOCKER_HOST || '',
-          DOCKER_TLS_VERIFY: process.env.DOCKER_TLS_VERIFY || '',
-          DOCKER_CERT_PATH: process.env.DOCKER_CERT_PATH || '',
-        };
+        const { dockerBin, dockerPrefix, dockerSpawnEnv } = getDockerConfig();
 
         if (process.env.NOOK_DISABLE_DOCKER !== 'true') {
           try {
-            const hasDocker = await new Promise((resolve) => {
-              const p = spawn(dockerBin, [...dockerPrefix, 'version'], {
-                stdio: 'ignore',
-                env: dockerSpawnEnv,
-              });
-              p.on('close', (c) => resolve(c === 0));
-              p.on('error', () => resolve(false));
-            });
-            if (hasDocker) {
+            const dockerProbe = await probeDockerDaemon();
+            if (dockerProbe.available) {
               result = await executeContainerizedTask({
                 dockerBin,
                 dockerPrefix,

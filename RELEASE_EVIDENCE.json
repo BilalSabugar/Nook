@@ -3,22 +3,27 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-11-01T12:46:00.550Z",
+    "generatedAt": "2026-11-02T17:52:27.568Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "7dd556809799fa077f41dcfb37c9adf41ddfed89",
+      "commit": "7c06b92183d86b403af7393e6eeb3de986d5f6d1",
       "branch": "master",
-      "commitTimestamp": "2026-11-01T15:40:00+05:30"
+      "commitTimestamp": "2026-11-02T23:21:56+05:30",
+      "cleanWorkingTree": true
     },
-    "compositeDigest": "d8046544ececde2e7300da6bc0aa14957f62377893d9ca9e7e512150d2b74a59"
+    "compositeDigest": "d608abb4ce793ef6e6b3c966b6890d4d9ac79304311f495ffcb52e0c8ba0737a"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
-    "totalArtifactsAudited": 16,
+    "totalArtifactsAudited": 24,
+    "unitTestsAudited": 98,
+    "unitTestsPassed": 98,
+    "unitTestsFailed": 0,
     "penetrationTestingVectorsAudited": 25,
     "penetrationTestingPassed": 25,
+    "penetrationTestingFailed": 0,
     "securityPoliciesEnforced": [
       "Rootless Docker Supervisor (dind-rootless)",
       "Container Capability Drop (cap-drop=ALL)",
@@ -31,6 +36,14 @@
     ]
   },
   "artifacts": {
+    "Dockerfile": {
+      "sha256": "18c702d3cf1fe6ba9602cdeaa211828e7613e06ea2bf98ef1e5b24a2071ae98e",
+      "sizeBytes": 1819
+    },
+    "docker-compose.yml": {
+      "sha256": "6c597341c2963d9b4de265a521bd93a274dbc1873c0a9594b7101af7c6fef969",
+      "sizeBytes": 4957
+    },
     "package.json": {
       "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",
       "sizeBytes": 2019
@@ -39,61 +52,85 @@
       "sha256": "e83f006db9d4c4a66d1632f781d3d37f93e5c2d22de6261128ddb23bb1cb31ef",
       "sizeBytes": 165460
     },
-    "next.config.ts": {
-      "sha256": "a1b43f7db37a66a1af778a3010859da971f3c1f6183ba676f2b0f2bb47071c23",
-      "sizeBytes": 1784
-    },
-    "Dockerfile": {
-      "sha256": "52b058b491f99d95fa8412972464c41467a7beda0c0e49d123ce17f27f751c2c",
-      "sizeBytes": 1803
-    },
-    "docker-compose.yml": {
-      "sha256": "66dda2982a642460bd2721fc313db84cb2f583dbdf3d0a773ecf10fe59929967",
-      "sizeBytes": 4942
-    },
-    "bin/sandbox-runner.mjs": {
-      "sha256": "380d98618969ed8e68ad620953fc4da37632e99fa9e0f6f2477667dd9948883b",
-      "sizeBytes": 29278
-    },
-    "bin/healthcheck-worker.mjs": {
-      "sha256": "ff95b876e2428e4d9e75d8cb5ec5c2a5d059146f208a599ae1bf1d2b2618887f",
-      "sizeBytes": 514
+    "bin/verify-release.mjs": {
+      "sha256": "7540eb1e04d306bd79f4791d1bf976fe4f4b553e7a999d26282da44ea48e754e",
+      "sizeBytes": 29369
     },
     "bin/security-pentest.mjs": {
-      "sha256": "2e69deb8c4985d6203f6b719df769abd83ea32e199d1654a539629f9dfe7d059",
-      "sizeBytes": 23294
+      "sha256": "707a107c4600ee4f31078f1a5e7e44c2b90dce0b18b2e029818a0fb7cc40ac48",
+      "sizeBytes": 37928
     },
-    "src/lib/auth.ts": {
-      "sha256": "50f48722132e4a4e45b29f4d76b7787daf9b5f4c6fea846e9b21930c2a26f83f",
-      "sizeBytes": 27752
+    "bin/sandbox-runner.mjs": {
+      "sha256": "ef423bb9132320c052005cd74a7afaa6cb7de298e4edf4ad132c232e5bf11cf2",
+      "sizeBytes": 33309
     },
-    "src/lib/db.ts": {
-      "sha256": "9fc262c5fd15ba804c4a79d4d74d643682b2e32545c9b3b566dc649783d04669",
-      "sizeBytes": 109050
+    "bin/test-production-compose.mjs": {
+      "sha256": "39fd89d1fc668cdee5f597ed7a4f2f5e87259bd6a0901bfb600f8f3417a28de9",
+      "sizeBytes": 49483
+    },
+    "bin/healthcheck-worker.mjs": {
+      "sha256": "c01050f435f21fc8232edd0e12001a3bd448c84b0ac11996e0dad3f61901002f",
+      "sizeBytes": 1688
+    },
+    "bin/worker.mjs": {
+      "sha256": "c17fb922dd9588c0478fd96053992052ff98721701e424b0b534c7c80ca6469f",
+      "sizeBytes": 1761
+    },
+    "bin/mock-docker.mjs": {
+      "sha256": "e2201037b46b40d372ff33c2b0a9a58ab3fe59b36d92e604b58b39fee0cee507",
+      "sizeBytes": 4397
     },
     "src/lib/sandbox.ts": {
-      "sha256": "1b09d5b9397e5c7b826ef2ae1c692eda8241a17b29e115f3ea8eb5a6a8a4f9ab",
-      "sizeBytes": 13346
+      "sha256": "6145cf291d71aef09a804662a60ed8c3b95acfc9f260776cf6c396cd25f6cc29",
+      "sizeBytes": 14587
+    },
+    "src/lib/sandbox-ticket.ts": {
+      "sha256": "849aa5871b8cc0227a374b558a76eaa4d9ebe388fd0e889fb7409c2f422dcae9",
+      "sizeBytes": 15339
+    },
+    "src/lib/secrets.ts": {
+      "sha256": "2c9762dbc0d1ec8ed8568cdf0de2596bfcbc3a6fd092b27a45ac637112562145",
+      "sizeBytes": 6246
+    },
+    "src/lib/egress-proxy.ts": {
+      "sha256": "07ebaa4c385cce8bc3a7b7cf169c1bf50cba75e24c5de2debe162058c6bd3c46",
+      "sizeBytes": 9914
     },
     "src/lib/ssrf.ts": {
       "sha256": "5f080ade5849611b8ac253d504f6da05c61527d56948f9cc70143769d2b6a3df",
       "sizeBytes": 14389
     },
     "src/app/api/health/route.ts": {
-      "sha256": "725ae98814fd31efd9f98bf4ca6591b6431712d3a8913b3b8a6f0c432779a3cb",
-      "sizeBytes": 4100
+      "sha256": "7daa41c7a96e689d20d25614cc240031926d4794102befcf01d4e430cb1c8694",
+      "sizeBytes": 4673
+    },
+    "src/app/api/auth/session/route.ts": {
+      "sha256": "ef80a6f3333ad40043908ea1dfe0f01e7deda9657ea100fc003df5e5850a8bef",
+      "sizeBytes": 4875
+    },
+    "src/app/api/jobs/route.ts": {
+      "sha256": "e056748ea083b8e5aad54c549fe59744a2607c15473129cd88204407c965ec44",
+      "sizeBytes": 4377
     },
     "src/app/api/approvals/route.ts": {
       "sha256": "c5259596aea3260336f437def2f75dcaa9a993d590b9579c9591e4490b85daa2",
       "sizeBytes": 7422
     },
-    "src/app/api/sandbox/exec/route.ts": {
-      "sha256": "8f409ca7c9b7343c9db8c367f2cb10d8c99d25dec480588b78377cabee92b2fb",
-      "sizeBytes": 10304
+    "docs/RELEASE_VERIFICATION.md": {
+      "sha256": "3db8fea786b981528a4b73e78bb8de51539b866b8435688dfa2be594cbf2b492",
+      "sizeBytes": 19563
     },
-    "src/app/api/workspace/state/route.ts": {
-      "sha256": "b81f81a1413018073f1c61d7f5075b94c012883ff0302301cede5d9c419d99e0",
-      "sizeBytes": 17339
+    "docs/SECURITY_AUDIT_AND_VALIDATION.md": {
+      "sha256": "31e4dc39eb97742635ddd2ac61465a9f311f6adeab6ccbbd94283285647bfb38",
+      "sizeBytes": 25072
+    },
+    "README.md": {
+      "sha256": "7dad3e973ca896ada03004da53eb4e92c8ea480aa11eec02df1311e559568655",
+      "sizeBytes": 30772
+    },
+    ".github/workflows/ci.yml": {
+      "sha256": "c79b06c17050587bec6df7547d048d1581241c71c37e07d5186e1618367fcec0",
+      "sizeBytes": 3248
     }
   }
 }

@@ -4194,7 +4194,7 @@ test('Adversarial Security: Traversal escapes, symlink racing, command injection
 
     if (fs.existsSync(symlinkPath)) {
       // removeSymlinksInTree must detect and unlink the symlink
-      removeSymlinksInTree(testSandboxDir);
+      await removeSymlinksInTree(testSandboxDir);
       assert.equal(fs.existsSync(symlinkPath), false, 'removeSymlinksInTree must purge directory symlinks');
     }
 

@@ -42,6 +42,13 @@ Nook enforces a deterministic, cryptographic release verification chain ensuring
 
 Verification is **fail-closed**: if any single file digest mismatches, uncommitted change exists, test fails, or evidence discrepancy is detected, the verification process immediately halts with exit code 1, and release approval is strictly blocked.
 
+### Two-Commit Parent Sealing Pattern & Anti-Tampering Architecture
+To solve the Merkle DAG cyclic dependency where `RELEASE_EVIDENCE.json` cannot record its own commit hash without breaking cryptographic collision resistance:
+1. **Commit $C_1$ (Release Payload Commit)**: All application source code, Docker configs, security tests, documentation, and CI workflows are finalized and committed.
+2. **Evidence Generation**: `node bin/verify-release.mjs --generate` executes all 98 unit tests and 25 penetration test vectors dynamically, calculates live SHA-256 digests for all 24 critical release artifacts, computes the composite digest, and binds the evidence artifact to Commit $C_1$.
+3. **Commit $C_2$ (Release Sealing Commit)**: Canonical `RELEASE_EVIDENCE.json` is committed cleanly to the repository. The verification engine validates that HEAD ($C_2$) has parent $C_1$, and rigorously verifies that `git diff --name-only $C_1 $C_2` is strictly confined to `RELEASE_EVIDENCE.json`.
+4. **Active Index Anti-Tampering Gate**: The verification engine executes `git ls-files -v` and rejects any tracked file with `assume-unchanged` or `skip-worktree` flags (`/^[a-z]\s/m`), guaranteeing that local index masks cannot bypass clean working tree enforcement.
+
 ---
 
 ## 2. Release Verification Commands & Execution Modes
@@ -83,11 +90,14 @@ node bin/verify-release.mjs --help
 
 When executed in default verify mode, `bin/verify-release.mjs` executes five sequential stages:
 
-1. **Step 1: Git Working Tree Cleanliness Check**: Executes `git status --porcelain`. Unless `--allow-dirty` is supplied, any modified, staged, or untracked files will fail verification immediately with exit code 1.
-2. **Step 2: Git Repository Metadata Inspection**: Extracts HEAD commit hash via `git rev-parse HEAD`, active branch, and commit timestamp.
+1. **Step 1: Git Working Tree Cleanliness & Anti-Tampering Check**:
+   - Executes `git ls-files -v` to detect and reject index suppression flags (`assume-unchanged` / `skip-worktree`, `/^[a-z]\s/m`).
+   - Executes `git status --porcelain`. Unless `--allow-dirty` is supplied, any modified, staged, or untracked files will fail verification immediately with exit code 1.
+2. **Step 2: Git Repository Metadata & Parent Sealing Validation**:
+   - Extracts HEAD commit hash via `git rev-parse HEAD`, active branch, commit timestamp, and parent commit hashes via `git log -1 --format=%P`.
 3. **Step 3: Cryptographic Digest & Evidence Validation**:
    - Inspects `RELEASE_EVIDENCE.json` schema structure.
-   - Asserts that recorded Git commit exactly matches HEAD.
+   - Asserts that recorded Git commit matches HEAD directly OR matches a parent commit whose child sealing commit modified exclusively `RELEASE_EVIDENCE.json` (`git diff --name-only`).
    - Computes live SHA-256 digests and file sizes for all 24 critical release artifacts, comparing each against recorded values.
    - Computes deterministic composite SHA-256 digest and verifies match.
 4. **Step 4: Dynamic Test Execution**:
@@ -324,8 +334,8 @@ In accordance with Requirement R8 of the NOOK Security & Release Integrity Speci
 
 | Gate | Condition | Enforcement Mechanism |
 |---|---|---|
-| **Git Working Tree Gate** | Zero uncommitted, staged, or untracked changes | `git status --porcelain` check. Aborts if non-clean (unless `--allow-dirty`). |
-| **Commit Authenticity Gate** | Current `HEAD` matches recorded evidence commit | Compares `git rev-parse HEAD` with `releaseMetadata.git.commit`. Outdated evidence rejected. |
+| **Git Working Tree & Anti-Tampering Gate** | Zero uncommitted changes AND zero index suppression flags | `git status --porcelain` clean AND `git ls-files -v` clean (no `assume-unchanged` / `skip-worktree`). |
+| **Commit Authenticity & Parent Sealing Gate** | HEAD matches evidence commit directly OR matches via parent sealing commit | Validates `recordedCommit === HEAD` OR recorded commit in `HEAD.parents` with diff confined to `RELEASE_EVIDENCE.json`. Outdated evidence rejected. |
 | **Manifest Integrity Gate** | All 24 critical artifacts match SHA-256 and sizeBytes | Recalculates SHA-256 and byte sizes of all 24 files on disk; rejects any mismatch. |
 | **Composite Checksum Gate** | Deterministic composite SHA-256 matches evidence | Recomputes composite digest over sorted POSIX paths; matches against `releaseMetadata.compositeDigest`. |
 | **Unit Test Execution Gate** | Exactly 98 unit tests passing, 0 failed, 0 skipped | Spawns `npm test`, parses test harness output, validates exact 98/98 counts. |

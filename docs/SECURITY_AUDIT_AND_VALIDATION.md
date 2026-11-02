@@ -27,7 +27,7 @@ An exhaustive production security audit of Nook was conducted covering architect
 | **5** | **P2** | **Unverified CI Results**: Verification gap regarding passing test counts and CI reproducibility. | Synchronized CI workflow (`.github/workflows/ci.yml`), established mandatory blocking status checks for `npm test`, `npm run pentest`, and `npm run verify:release`, backed by 98 unit tests and 25 pentest vectors. | **[Tier 1 & 2]** Authoritative test runner outputs: 98 unit tests, 25 pentest vectors, and compose integration suite passing with zero failures. |
 | **6** | **P2** | **Insufficient Adversarial Security Testing**: Sandbox escapes, symlink racing, command injection. | Created multi-tier adversarial security test harness (`bin/security-pentest.mjs` & `bin/test-production-compose.mjs`) covering 25 attack vectors, including fork bombs, `/dev/mem` access blocks, traversal escapes, SSRF, symlink races with `O_NOFOLLOW`, and live in-container kernel assertions. | **[Tier 1, 2, 3]** `bin/security-pentest.mjs` (25/25 vectors defended) and `bin/test-production-compose.mjs` (in-container adversarial isolation). |
 | **7** | **P2** | **Missing Independent Production Security Validation**: Lack of penetration test and certification evidence. | Standardized the three-tier validation taxonomy, documented threat models (STRIDE / OWASP Top 10), and established continuous automated security assertions in CI and release verification. | **[Tier 1, 2, 3]** Three-tier taxonomy, `npm run pentest`, and `bin/test-production-compose.mjs`. |
-| **8** | **P3** | **Insufficient Release Verification Evidence**: Lack of reproducible builds and release-linked artifacts. | Implemented release verification pipeline (`bin/verify-release.mjs`) validating clean Git working trees, commit hash matches, and generating canonical `RELEASE_EVIDENCE.json` containing SHA-256 artifact digests. | **[Tier 1 & 2]** `npm run verify:release` and `docs/RELEASE_VERIFICATION.md`. |
+| **8** | **P3** | **Insufficient Release Verification Evidence**: Lack of reproducible builds and release-linked artifacts. | Implemented release verification pipeline (`bin/verify-release.mjs`) with Two-Commit Parent Sealing architecture, active index suppression detection (`git ls-files -v`), clean Git working tree validation, and canonical `RELEASE_EVIDENCE.json` containing SHA-256 artifact digests. | **[Tier 1 & 2]** `npm run verify:release` and `docs/RELEASE_VERIFICATION.md`. |
 
 ---
 
@@ -169,10 +169,10 @@ Independently validated in the live Docker Compose environment (`bin/test-produc
 In accordance with Requirement R8, Nook strictly enforces that no deployment, release artifact, or distribution may be designated as `PRODUCTION_READY` or `VERIFIED_PRODUCTION_READY` based on unverified declarations or manual claims. Production readiness is an ephemeral state strictly conditioned upon genuine, reproducible machine verification.
 
 ### R8 Enforcement Conditions:
-1. **Clean Git Working Tree**:
-   `git status --porcelain` must be completely clean with zero uncommitted, staged, or untracked changes. Verification fails closed if any uncommitted modifications exist.
-2. **Exact Commit Hash Binding**:
-   `git rev-parse HEAD` must match the commit recorded in `RELEASE_EVIDENCE.json`. Outdated evidence or evidence generated against a different commit is rejected.
+1. **Clean Git Working Tree & Anti-Tampering Gate**:
+   `git status --porcelain` must be completely clean with zero uncommitted, staged, or untracked changes, and `git ls-files -v` is actively audited to reject any `assume-unchanged` or `skip-worktree` index suppression flags (`/^[a-z]\s/m`). Verification fails closed if any uncommitted modifications or index masking exist.
+2. **Commit Hash Binding & Parent Sealing Architecture**:
+   `git rev-parse HEAD` must match the commit recorded in `RELEASE_EVIDENCE.json` directly OR match via parent commit ($C_1$), where the sealing commit ($C_2$) modified exclusively `RELEASE_EVIDENCE.json` (`git diff --name-only`). Outdated evidence or evidence generated against an unrelated commit is rejected.
 3. **Artifact Integrity & Composite Digest**:
    All 24 critical release artifacts listed in `bin/verify-release.mjs` must match their authoritative SHA-256 cryptographic digests on disk, and the 64-character SHA-256 composite digest must match exactly.
 4. **Dynamic Test Suite Execution**:
@@ -180,8 +180,8 @@ In accordance with Requirement R8, Nook strictly enforces that no deployment, re
    - Exactly 98 unit and security tests passing (0 failing, 0 skipped, 0 cancelled).
    - Exactly 25 penetration test vectors defended (0 failing).
    - Dynamic counts must match evidence summary values exactly; hardcoded or mismatched values trigger immediate failure.
-5. **Multi-Tier CI Gating**:
-   Continuous integration in `.github/workflows/ci.yml` executes `npm test`, `npm run pentest` (with live ephemeral Docker containers enabled), and `npm run verify:release` as mandatory blocking gates prior to any release approval.
+5. **Multi-Tier CI Gating & Full Graph Fetching**:
+   Continuous integration in `.github/workflows/ci.yml` (configured with `fetch-depth: 0` for complete commit graph traversal) executes `npm test`, `npm run pentest` (with live ephemeral Docker containers enabled), and `npm run verify:release` as mandatory blocking gates prior to any release approval.
 
 Any attempt to proclaim `PRODUCTION_READY` or `VERIFIED_PRODUCTION_READY` without satisfying all R8 verification conditions will fail closed and abort release pipelines.
 

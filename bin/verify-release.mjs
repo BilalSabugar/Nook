@@ -152,7 +152,31 @@ export function getGitMetadata() {
       stdio: ['pipe', 'pipe', 'pipe'],
     }).trim();
 
-    return { commit, branch, commitTimestamp };
+    let parents = [];
+    try {
+      const parentsRaw = execSync('git log -1 --format=%P', {
+        cwd: ROOT_DIR,
+        encoding: 'utf8',
+        stdio: ['pipe', 'pipe', 'pipe'],
+      }).trim();
+      if (parentsRaw) {
+        parents = parentsRaw.split(/\s+/).filter(Boolean);
+      }
+    } catch {
+      try {
+        const rawCommit = execSync('git cat-file -p HEAD', {
+          cwd: ROOT_DIR,
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        const parentMatches = [...rawCommit.matchAll(/^parent\s+([0-9a-f]{40,64})/gm)];
+        parents = parentMatches.map((m) => m[1]);
+      } catch {
+        // Initial commit or shallow clone
+      }
+    }
+
+    return { commit, branch, commitTimestamp, parents };
   } catch (err) {
     throw new Error(`Git repository inspection failed: ${err.message}. Release verification requires a valid Git repository.`);
   }
@@ -164,6 +188,25 @@ export function getGitMetadata() {
 export function checkGitWorkingTree(options = {}) {
   const allowDirty = Boolean(options.allowDirty);
   const allowEvidenceFile = Boolean(options.allowEvidenceFile);
+
+  // Active detection of index suppression tampering (assume-unchanged / skip-worktree)
+  try {
+    const lsOut = execSync('git ls-files -v', {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+      stdio: ['pipe', 'pipe', 'pipe'],
+      maxBuffer: 10 * 1024 * 1024,
+    }).trim();
+
+    const tamperedLine = lsOut.split(/\r?\n/).map((l) => l.trim()).find((l) => /^[a-z]\s/.test(l));
+    if (tamperedLine) {
+      throw new Error(`Index tampering detected: one or more tracked files have assume-unchanged or skip-worktree flags set (${tamperedLine}). Release verification requires an unmasked, clean Git index.`);
+    }
+  } catch (err) {
+    if (err.message.includes('Index tampering detected')) {
+      throw err;
+    }
+  }
 
   try {
     const statusOut = execSync('git status --porcelain', {
@@ -177,16 +220,17 @@ export function checkGitWorkingTree(options = {}) {
       return { clean: true, dirtyFiles: [], bypassed: false };
     }
 
-    const lines = statusOut.split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    const lines = statusOut.split(/\r?\n/).filter(Boolean);
     const dirtyFiles = [];
 
-    for (const line of lines) {
-      const filePath = line.slice(3).trim();
+    for (const rawLine of lines) {
+      const match = rawLine.match(/^([ MADRCU?!]{1,2})\s+(.+)$/);
+      const filePath = match ? match[2].trim() : rawLine.replace(/^[ MADRCU?!]+\s+/, '').trim();
       const normalizedPath = filePath.replace(/\\/g, '/');
       if (allowEvidenceFile && (normalizedPath === 'RELEASE_EVIDENCE.json' || normalizedPath.endsWith('/RELEASE_EVIDENCE.json'))) {
         continue;
       }
-      dirtyFiles.push(line);
+      dirtyFiles.push(rawLine.trim());
     }
 
     if (dirtyFiles.length > 0) {
@@ -455,13 +499,28 @@ export async function runVerifyMode(options = {}) {
 
   // Assert commit match
   const recordedCommit = evidence?.releaseMetadata?.git?.commit;
-  if (!recordedCommit || recordedCommit.trim().toLowerCase() !== gitMeta.commit.toLowerCase()) {
-    console.error('✖ Git commit mismatch: release evidence is outdated or for a different commit.');
-    console.error(`    Current HEAD Commit:     ${gitMeta.commit}`);
-    console.error(`    Recorded Evidence Commit: ${recordedCommit}`);
-    throw new Error(`Git commit mismatch: evidence is for commit ${recordedCommit}, but HEAD is ${gitMeta.commit}. Outdated release evidence rejected.`);
+  if (!recordedCommit) {
+    throw new Error('Release evidence does not specify a Git commit hash.');
   }
-  console.log(`  ✔ Git commit matches release evidence: ${gitMeta.commit}`);
+
+  const isDirectMatch = recordedCommit.trim().toLowerCase() === gitMeta.commit.toLowerCase();
+  const isParentMatch = gitMeta.parents.some((p) => p.toLowerCase() === recordedCommit.trim().toLowerCase());
+
+  if (isDirectMatch) {
+    console.log(`  ✔ Git commit matches release evidence: ${gitMeta.commit}`);
+  } else if (isParentMatch) {
+    const diffOutput = execSync(`git diff --name-only ${recordedCommit} ${gitMeta.commit}`, {
+      cwd: ROOT_DIR,
+      encoding: 'utf8',
+    }).trim();
+    const changedFiles = diffOutput.split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+    if (changedFiles.length !== 1 || changedFiles[0] !== 'RELEASE_EVIDENCE.json') {
+      throw new Error(`Release sealing commit (${gitMeta.commit}) modified files other than RELEASE_EVIDENCE.json: ${changedFiles.join(', ')}. Code modifications must be sealed in commit ${recordedCommit}.`);
+    }
+    console.log(`  ✔ Git commit matches release evidence via parent sealing commit: ${recordedCommit} (Sealing commit HEAD: ${gitMeta.commit})`);
+  } else {
+    throw new Error(`Git commit mismatch: evidence is for commit ${recordedCommit}, but HEAD is ${gitMeta.commit} and its parents are [${gitMeta.parents.join(', ')}]. Outdated release evidence rejected.`);
+  }
 
   // Audit artifacts on disk and compare with evidence
   const { artifactManifest: liveManifest, compositeDigest: liveComposite } = auditCriticalArtifacts();

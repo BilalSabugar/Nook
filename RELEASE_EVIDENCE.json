@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T16:28:06.541Z",
+    "generatedAt": "2026-12-29T16:28:54.527Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "f9041119568b56c4ea6990217e5fb14d96cfcc67",
+      "commit": "c0c4ec81b030eb52a8ce90859cb680b187df5684",
       "branch": "fix/compose-supervisor",
-      "commitTimestamp": "2026-12-29T21:57:46+05:30",
+      "commitTimestamp": "2026-12-29T21:58:36+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "8dabac72f10899e6f7c99c798caa492b103ab557eb0a4e6df5a9352051101057"
+    "compositeDigest": "874a0b4e07a4d83a7bfeaf0a48350c6d874e72a8fa94d27c71d925541e5dfaa3"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -65,8 +65,8 @@
       "sizeBytes": 33707
     },
     "bin/test-production-compose.mjs": {
-      "sha256": "39fd89d1fc668cdee5f597ed7a4f2f5e87259bd6a0901bfb600f8f3417a28de9",
-      "sizeBytes": 49483
+      "sha256": "f7920b67572300ee60455d222963a2767520a1376c12689a3c04172ec4489218",
+      "sizeBytes": 49507
     },
     "bin/healthcheck-worker.mjs": {
       "sha256": "c01050f435f21fc8232edd0e12001a3bd448c84b0ac11996e0dad3f61901002f",
@@ -129,8 +129,8 @@
       "sizeBytes": 30828
     },
     ".github/workflows/ci.yml": {
-      "sha256": "651ec09a3b9a425411f2bc8f2e3abae9143cef9ef9ae9056c1274725628d9085",
-      "sizeBytes": 3593
+      "sha256": "f305d6c50227d513097cee61518a39df9b0149241b5faf54ea4358d19904bcff",
+      "sizeBytes": 3665
     }
   }
 }

@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-11-02T21:16:11.983Z",
+    "generatedAt": "2026-12-29T13:40:16.366Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "3d86e56865d7053fe3a2b17c78edea6272172228",
-      "branch": "master",
-      "commitTimestamp": "2026-11-03T02:45:50+05:30",
+      "commit": "b6cd17db0425209f4d8ec92ca588d16476cf9cd2",
+      "branch": "chore/public-readiness",
+      "commitTimestamp": "2026-12-29T19:10:01+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "d608abb4ce793ef6e6b3c966b6890d4d9ac79304311f495ffcb52e0c8ba0737a"
+    "compositeDigest": "bda71734e9a49a8e51cb284228d9675641436847f051c6e0bc6c76de60f50dab"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -49,20 +49,20 @@
       "sizeBytes": 2019
     },
     "package-lock.json": {
-      "sha256": "e83f006db9d4c4a66d1632f781d3d37f93e5c2d22de6261128ddb23bb1cb31ef",
-      "sizeBytes": 165460
+      "sha256": "20cbd49401ac2958813efe35aa47d815c2c42243217964a48615a2f4cab9415c",
+      "sizeBytes": 179040
     },
     "bin/verify-release.mjs": {
       "sha256": "7540eb1e04d306bd79f4791d1bf976fe4f4b553e7a999d26282da44ea48e754e",
       "sizeBytes": 29369
     },
     "bin/security-pentest.mjs": {
-      "sha256": "707a107c4600ee4f31078f1a5e7e44c2b90dce0b18b2e029818a0fb7cc40ac48",
-      "sizeBytes": 37928
+      "sha256": "b2e2ec5d04d72d7fc734b471918d1597f93b079390eb27fb93f35379b4369819",
+      "sizeBytes": 38599
     },
     "bin/sandbox-runner.mjs": {
-      "sha256": "ef423bb9132320c052005cd74a7afaa6cb7de298e4edf4ad132c232e5bf11cf2",
-      "sizeBytes": 33309
+      "sha256": "6680d209986d570fab72d530758044a9ff9b97e51edb4bc82a30dc8a9deae609",
+      "sizeBytes": 33707
     },
     "bin/test-production-compose.mjs": {
       "sha256": "39fd89d1fc668cdee5f597ed7a4f2f5e87259bd6a0901bfb600f8f3417a28de9",
@@ -81,8 +81,8 @@
       "sizeBytes": 4397
     },
     "src/lib/sandbox.ts": {
-      "sha256": "6145cf291d71aef09a804662a60ed8c3b95acfc9f260776cf6c396cd25f6cc29",
-      "sizeBytes": 14587
+      "sha256": "8ee9e608090128eb051a81080bcee96f47262721567b8939238963b5f6eb9223",
+      "sizeBytes": 15013
     },
     "src/lib/sandbox-ticket.ts": {
       "sha256": "849aa5871b8cc0227a374b558a76eaa4d9ebe388fd0e889fb7409c2f422dcae9",
@@ -125,12 +125,12 @@
       "sizeBytes": 25072
     },
     "README.md": {
-      "sha256": "7dad3e973ca896ada03004da53eb4e92c8ea480aa11eec02df1311e559568655",
-      "sizeBytes": 30772
+      "sha256": "e7ecdf93a7d0adc960b6bc7513e0aea8a1dcf3dd91546ecea682cb8afaea17ed",
+      "sizeBytes": 30828
     },
     ".github/workflows/ci.yml": {
-      "sha256": "c79b06c17050587bec6df7547d048d1581241c71c37e07d5186e1618367fcec0",
-      "sizeBytes": 3248
+      "sha256": "5987d1641312763acc29e54e0b4f0b7dfd459d580ed2af315d1ac680a161e968",
+      "sizeBytes": 3272
     }
   }
 }

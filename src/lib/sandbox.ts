@@ -340,6 +340,13 @@ export async function executeSandboxedCommand(
       const dockerPrefix = process.env.DOCKER_ARGS_PREFIX ? [process.env.DOCKER_ARGS_PREFIX] : [];
       const verifiedCmd = `if [ ! -d /workspace ]; then echo "FATAL: Workspace mapping verification failed: /workspace not found" >&2; exit 127; fi; cd /workspace && ${cleanCmd}`;
 
+      // Task directories are private (0700) and --cap-drop ALL removes root's override,
+      // so the container must run as the directory owner. Not applied to a remote daemon
+      // (DOCKER_HOST), where user IDs are mapped differently.
+      const userArgs = !process.env.DOCKER_HOST && process.getuid && process.getgid
+        ? ['--user', `${process.getuid()}:${process.getgid()}`]
+        : [];
+
       // Ephemeral, network-isolated, per-task container
       const dockerArgs = [
         ...dockerPrefix,
@@ -352,6 +359,7 @@ export async function executeSandboxedCommand(
         '--pids-limit', '32', // Process fork bomb protection
         '--cap-drop', 'ALL',
         '--security-opt', 'no-new-privileges:true',
+        ...userArgs,
         '-v', `${taskWorkspaceDir}:/workspace:rw`,
         '-w', '/workspace',
         'node:22-alpine',

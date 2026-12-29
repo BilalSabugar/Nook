@@ -548,6 +548,13 @@ async function executeContainerizedTask({
   // 2. Verified workspace script
   const verifiedScript = `if [ ! -d /workspace ]; then echo "FATAL: Workspace mapping verification failed: /workspace not found" >&2; exit 127; fi; cd /workspace && ${command}`;
 
+  // Task directories are private (0700) and --cap-drop ALL removes root's override,
+  // so the container must run as the directory owner. Not applied to a remote daemon
+  // (DOCKER_HOST), where user IDs are mapped differently.
+  const userArgs = !process.env.DOCKER_HOST && process.getuid && process.getgid
+    ? ['--user', `${process.getuid()}:${process.getgid()}`]
+    : [];
+
   // 3. Attempt direct execution with resolved workspace mount
   const runArgs = [
     ...dockerPrefix,
@@ -559,6 +566,7 @@ async function executeContainerizedTask({
     '--pids-limit', '32',
     '--cap-drop', 'ALL',
     '--security-opt', 'no-new-privileges:true',
+    ...userArgs,
     '-v', `${daemonWorkspaceMount}:/workspace:rw`,
     '-w', '/workspace',
     'node:22-alpine',

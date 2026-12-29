@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T13:40:16.366Z",
+    "generatedAt": "2026-12-29T14:37:15.539Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "b6cd17db0425209f4d8ec92ca588d16476cf9cd2",
-      "branch": "chore/public-readiness",
-      "commitTimestamp": "2026-12-29T19:10:01+05:30",
+      "commit": "a71662f1fdd4296ce338defc3174d09778031a5c",
+      "branch": "fix/compose-supervisor",
+      "commitTimestamp": "2026-12-29T20:07:00+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "bda71734e9a49a8e51cb284228d9675641436847f051c6e0bc6c76de60f50dab"
+    "compositeDigest": "e4865e6c84a3b0b3f2fe98f7bbea5c08813e7f095117b9d12792ffb10f1c9ba0"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -41,8 +41,8 @@
       "sizeBytes": 1819
     },
     "docker-compose.yml": {
-      "sha256": "6c597341c2963d9b4de265a521bd93a274dbc1873c0a9594b7101af7c6fef969",
-      "sizeBytes": 4957
+      "sha256": "411e5e199f51cf2ca42d6d5e8c6bdafdbcaf644daee88aec37137940544d59ae",
+      "sizeBytes": 5292
     },
     "package.json": {
       "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",

@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T16:20:30.559Z",
+    "generatedAt": "2026-12-29T16:28:06.541Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "59bfc4f3c59c982d935c5ba50f7f55ed09fcddfe",
+      "commit": "f9041119568b56c4ea6990217e5fb14d96cfcc67",
       "branch": "fix/compose-supervisor",
-      "commitTimestamp": "2026-12-29T21:50:12+05:30",
+      "commitTimestamp": "2026-12-29T21:57:46+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "6070c18ec058064610900a00dbc9b449743189d83f869a596657b8a45e1187fd"
+    "compositeDigest": "8dabac72f10899e6f7c99c798caa492b103ab557eb0a4e6df5a9352051101057"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -41,8 +41,8 @@
       "sizeBytes": 1819
     },
     "docker-compose.yml": {
-      "sha256": "03b37fbdf6654c921ea5ff56dfaa3ee79d6ee5c34a18b3476552a3580f5ca9f9",
-      "sizeBytes": 5715
+      "sha256": "1eab0cfaacbf3ead70aaef06441665258377e9aa489b6dd3a49a058a29e48332",
+      "sizeBytes": 5836
     },
     "package.json": {
       "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",

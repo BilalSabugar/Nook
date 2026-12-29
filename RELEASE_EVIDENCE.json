@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T14:37:15.539Z",
+    "generatedAt": "2026-12-29T15:53:49.565Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "a71662f1fdd4296ce338defc3174d09778031a5c",
+      "commit": "2e7c6e1761248dab62caaa7ffac4c1ed12e9117e",
       "branch": "fix/compose-supervisor",
-      "commitTimestamp": "2026-12-29T20:07:00+05:30",
+      "commitTimestamp": "2026-12-29T21:23:32+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "e4865e6c84a3b0b3f2fe98f7bbea5c08813e7f095117b9d12792ffb10f1c9ba0"
+    "compositeDigest": "91f0c8d2339f29af970c4c955be7e36ee4b5085e85fe37e2b36d05eb344dac7f"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -41,8 +41,8 @@
       "sizeBytes": 1819
     },
     "docker-compose.yml": {
-      "sha256": "411e5e199f51cf2ca42d6d5e8c6bdafdbcaf644daee88aec37137940544d59ae",
-      "sizeBytes": 5292
+      "sha256": "4266315fa65b14a5e2cdb7d7cc0debc2fff27d53b6f951cecf47a14ec556d969",
+      "sizeBytes": 5443
     },
     "package.json": {
       "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",
@@ -129,8 +129,8 @@
       "sizeBytes": 30828
     },
     ".github/workflows/ci.yml": {
-      "sha256": "5987d1641312763acc29e54e0b4f0b7dfd459d580ed2af315d1ac680a161e968",
-      "sizeBytes": 3272
+      "sha256": "25d6b777a8e6a757e31b74c96aa8986863dd7be3c8244ddbef59eaec3760b96d",
+      "sizeBytes": 3478
     }
   }
 }

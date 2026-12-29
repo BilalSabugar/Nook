@@ -91,6 +91,11 @@ jobs:
       - name: Build Production Containers
         run: docker compose build
 
+      - name: Load the supervisor AppArmor profile
+        run: |
+          sudo apparmor_parser -r -W deploy/apparmor/nook-supervisor
+          echo "NOOK_APPARMOR_PROFILE=nook-supervisor" >> $GITHUB_ENV
+
       - name: Start Production Stack with Docker Compose
         run: docker compose up -d --wait --wait-timeout 120
 

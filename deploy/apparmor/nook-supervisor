@@ -1,0 +1,10 @@
+# AppArmor profile for Nook's rootless container supervisor.
+# Ubuntu 24.04 and later stop unconfined programs from creating user namespaces, which
+# rootless Docker needs. This profile allows that for containers that use it. It does not
+# otherwise confine them.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile nook-supervisor flags=(unconfined) {
+  userns,
+}

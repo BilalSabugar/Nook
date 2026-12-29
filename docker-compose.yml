@@ -127,7 +127,9 @@ services:
     security_opt:
       - seccomp=unconfined
       # Needed for the rootless daemon to set up its own mounts without `privileged: true`.
-      - apparmor=unconfined
+      # Ubuntu 24.04+ hosts must load deploy/apparmor/nook-supervisor and set
+      # NOOK_APPARMOR_PROFILE=nook-supervisor.
+      - apparmor=${NOOK_APPARMOR_PROFILE:-unconfined}
       - systempaths=unconfined
     environment:
       - DOCKER_TLS_CERTDIR=

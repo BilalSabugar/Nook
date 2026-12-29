@@ -12,7 +12,8 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
 ## 🛠️ Local Development Setup
 
 ### Prerequisites
-- **Node.js**: v18.18.0 or later (v20+ or v24 recommended)
+- **Node.js**: v24 LTS (22.6 is the minimum)
+- **Docker**: needed to execute code
 - **npm**: v9 or later (or pnpm/yarn/bun)
 - **Git**
 
@@ -33,7 +34,7 @@ By participating in this project, you agree to abide by our [Code of Conduct](CO
    ```bash
    cp .env.example .env.local
    ```
-   *(Optional: Add your Gemini, OpenAI, Anthropic, or Ollama keys. Nook functions immediately in Autonomous Demo Mode without any API keys).*
+   Set `NOOK_API_KEY`, `NOOK_APPROVER_PASSWORD` and `SANDBOX_RUNNER_SECRET`, each with its own random value. Model provider keys are optional; without one, chat runs in demo mode.
 
 4. **Start the Development Server**:
    ```bash
@@ -107,7 +108,7 @@ The document editor in `src/components/spaces/SpaceWorkspace.tsx` supports visua
    ```bash
    npm run build
    ```
-4. Push your branch and open a Pull Request against `main`.
+4. Push your branch and open a Pull Request against `master`.
 
 ---
 

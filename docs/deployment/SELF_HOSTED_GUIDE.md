@@ -9,7 +9,7 @@ This guide provides instructions for deploying and running **Nook** completely s
 Unlike templates that offload conversation persistence and thread synchronization to proprietary cloud APIs, Nook stores 100% of its data locally:
 - **Transactional Database**: Stored in `.nook_storage/nook.db` using Node 24 native SQLite with Write-Ahead Logging (`WAL`).
 - **Encrypted Secrets Vault**: Provider API keys are encrypted at rest using AES-256-GCM in `.nook_storage/secrets.enc` (file mode `0600`).
-- **Execution Sandboxes**: Isolated per-coworker directories (`.nook_sandboxes/<agentId>`) with path traversal guards and minimal execution environments.
+- **Execution Sandboxes**: Per-task directories under `.nook_sandboxes/`, executed in network-isolated containers. Without Docker or the sandbox runner, execution is refused.
 - **SSRF Defense Engine**: Centralized outbound validator blocking private RFC1918 subnets, cloud metadata (`169.254.169.254`), and loopback addresses.
 
 ---

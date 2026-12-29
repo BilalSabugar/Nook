@@ -31,13 +31,13 @@ This document outlines the planned milestones, upcoming features, and architectu
 ---
 
 ## 📍 Version 1.3.0 — Real Container Supervisor & Sandboxing
-- [ ] **Docker Daemon Integration**: Run agent terminal commands inside real lightweight Alpine/Ubuntu containers via Docker socket.
+- [x] **Container Execution**: Agent commands run inside Alpine containers through a separate container supervisor.
 - [ ] **Headless Chromium / Playwright Remote**: Full interactive web browser streaming via WebRTC/VNC into the computer modal.
 - [ ] **Git Integration in Workspace**: Direct branch creation, staging, and commit generation inside `/workspace`.
 
 ---
 
-## 📍 Version 1.2.0 — Extended Integrations & Bridges
+## 📍 Later — Extended Integrations & Bridges
 - [ ] **Slack & Discord Bot Bridges**: Chat with your Nook coworkers directly from team messaging channels.
 - [ ] **GitHub App Webhook Integration**: Coworkers automatically review Pull Requests and comment summaries.
 - [ ] **Local Vector Store (RAG)**: Semantic vector indexing over all Living Spaces for long-term agent contextual memory.

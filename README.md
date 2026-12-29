@@ -4,9 +4,8 @@
 ### Autonomous AI Coworkers with Persistent Computers & Living Spaces
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-white.svg?style=flat-square)](LICENSE)
-[![Verification: VERIFIED PRODUCTION READY](https://img.shields.io/badge/verification-VERIFIED__PRODUCTION__READY-10b981.svg?style=flat-square)](docs/RELEASE_VERIFICATION.md)
-[![Tests: 98/98 Passing](https://img.shields.io/badge/tests-98%2F98%20passing-10b981.svg?style=flat-square)](#-testing--verification)
-[![Pentest: 25/25 Defended](https://img.shields.io/badge/pentest-25%2F25%20defended-10b981.svg?style=flat-square)](docs/SECURITY_AUDIT_AND_VALIDATION.md)
+[![Status: research prototype](https://img.shields.io/badge/status-research%20prototype-f59e0b.svg?style=flat-square)](#-project-status)
+[![CI](https://github.com/BilalSabugar/Nook/actions/workflows/ci.yml/badge.svg)](https://github.com/BilalSabugar/Nook/actions/workflows/ci.yml)
 [![Next.js](https://img.shields.io/badge/Next.js-16.4-white.svg?style=flat-square&logo=next.js&logoColor=black)](https://nextjs.org/)
 [![React](https://img.shields.io/badge/React-19.0-white.svg?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.0-white.svg?style=flat-square&logo=typescript&logoColor=black)](https://www.typescriptlang.org/)
@@ -27,14 +26,23 @@
 
 ---
 
+## 🔬 Project status
+
+Nook is an **AetheronLabs research project** for studying how people can supervise AI agents that take actions. It is a **research prototype, not production software**. Do not expose it to the internet or use it to run untrusted tasks.
+
+- Missions follow a fixed sequence of steps; a model does not plan them.
+- Without a provider key, chat runs in a demo mode built on rules and templates.
+- Voice calls are simulated.
+- Without Docker, the penetration tests are simulations.
+
 > [!NOTE]
-> **✨ Methodology Disclosure**: Nook was created and developed through human-directed AI-assisted development ("vibe coding"). Every subsystem has undergone exhaustive technical auditing, security remediation, and verification across authentication, server approvals, rootless container isolation boundaries, SSRF prevention, transactional persistence, and cryptographic release verification backed by 98 passing unit tests and 25 defended penetration testing vectors.
+> Nook was built through human-directed, AI-assisted development ("vibe coding"). Its automated tests and self-run audits are not an independent security review.
 
 ## 🌟 Overview
 
 **Nook** provides a dedicated, single-user operating environment for AI coworkers. Rather than disposable, stateless chat threads, Nook pairs each coworker with:
 - **Persistent Persona & Role**: Scout (Research), Quill (Technical Writing), Cipher (DevOps & Code), and Aura (Architecture & Strategy).
-- **Predefined Mission Orchestration**: Multi-milestone goals orchestrated through a deterministic coworker workflow (Scout for research & verified citations -> Quill for technical drafting -> Cipher for code synthesis, testing, and sandbox execution). Dynamic solution synthesis is powered directly by Anthropic Claude 3.5 Sonnet, Google Gemini, OpenAI, or local Ollama.
+- **Predefined Mission Orchestration**: A fixed coworker workflow (Scout for Wikipedia research and citations -> Quill for a templated briefing -> Cipher for code and tests). Cipher uses a configured model provider (Anthropic, Gemini, OpenAI or Ollama) and falls back to templates.
 - **Immutable Evidence Engine**: Every agent action creates an inspectable execution record with tool inputs, citations, command exit codes, and output artifacts.
 - **Agent Computer**: An execution environment with shell execution, file synchronization, and web browsing.
 - **Living Spaces**: Markdown canvas with version tracking, immutable revision logs, full-text search, and document rollbacks.
@@ -127,6 +135,8 @@ Security and correctness take strict precedence over release claims or cosmetic 
 ---
 
 ## 📊 Feature Matrix & Status
+
+"Verified" below means covered by the project's own tests, not independently audited. The CI badge shows whether they currently pass.
 
 | Subsystem | Implementation Status | Verification Details |
 | :--- | :--- | :--- |

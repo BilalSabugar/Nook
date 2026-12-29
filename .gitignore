@@ -49,3 +49,6 @@ next-env.d.ts
 # antigravity local agent skills & customizations
 .agents/
 .agent/
+
+# internal handoff notes (shared privately, never published)
+docs/handoff/

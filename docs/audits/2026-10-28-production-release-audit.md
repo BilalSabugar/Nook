@@ -1,3 +1,5 @@
+> **Historical record.** This audit describes the code as of 28 October 2026. Several findings have since been addressed; the list has not been re-verified item by item.
+
 # NOOK — Production Release Audit & Remediation Plan
 
 **Project:** [Nook](https://github.com/BilalSabugar/Nook)  

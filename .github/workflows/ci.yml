@@ -110,7 +110,9 @@ jobs:
 
       - name: Display Container Logs on Failure
         if: failure()
-        run: docker compose logs
+        run: |
+          docker inspect --format '{{json .State.Health}}' nook-container-supervisor || true
+          docker compose logs --tail 40
 
       - name: Teardown Services
         if: always()

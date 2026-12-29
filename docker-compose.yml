@@ -124,6 +124,9 @@ services:
     container_name: nook-container-supervisor
     restart: unless-stopped
     privileged: false
+    # The API has no TLS; it is reachable only on the internal network. Saying so explicitly
+    # avoids dockerd's deliberate startup delay.
+    command: ["--tls=false"]
     security_opt:
       - seccomp=unconfined
       # Needed for the rootless daemon to set up its own mounts without `privileged: true`.
@@ -145,7 +148,7 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
-      start_period: 5s
+      start_period: 30s
 
 volumes:
   nook_data:

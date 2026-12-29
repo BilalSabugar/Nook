@@ -304,7 +304,7 @@ fs.writeFileSync('output_metrics.json', JSON.stringify({
 
   assert.equal(execRes.status, 200, `Execution should succeed with HTTP 200, got ${execRes.status}`);
   const execData = await execRes.json();
-  assert.equal(execData.exitCode, 0, 'Container process should exit with code 0');
+  assert.equal(execData.exitCode, 0, `Container process should exit with code 0: ${execData.stderr || execData.error || ''}`);
   assert.ok(
     execData.stdout.includes('PROD_COMPOSE_EXECUTION_VERIFIED_SUCCESS'),
     'Container stdout must contain expected execution output'

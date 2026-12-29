@@ -72,7 +72,7 @@ docker compose up -d --build
 # Check health status
 docker compose ps
 ```
-The container runs as non-root `nextjs:nodejs` (UID 1001) and mounts a persistent volume `nook_data` to `/app/.nook_storage`.
+The container runs as non-root `nextjs:nodejs` (UID 1000) and mounts a persistent volume `nook_data` to `/app/.nook_storage`. Volumes created by older images belong to UID 1001 and need their ownership changed.
 
 ---
 

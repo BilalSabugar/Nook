@@ -45,8 +45,11 @@ RUN apk add --no-cache \
 ENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1
 ENV PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH=/usr/bin/chromium
 
-RUN addgroup --system --gid 1001 nodejs && \
-    adduser --system --uid 1001 nextjs && \
+# UID 1000 matches the rootless container supervisor, which maps task containers to that user,
+# so they can open the private task folders these services create.
+RUN deluser --remove-home node && \
+    addgroup --system --gid 1001 nodejs && \
+    adduser --system --uid 1000 --ingroup nodejs nextjs && \
     mkdir -p /app/.nook_storage /app/.nook_sandboxes && \
     chown -R nextjs:nodejs /app/.nook_storage /app/.nook_sandboxes
 

@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T16:36:44.804Z",
+    "generatedAt": "2026-12-29T16:44:38.130Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "bed2c38920dc3d2877ecc64f1212a5b9a3d48b96",
+      "commit": "beda2ac83373ce27b850ca616d4bf3a392009fc7",
       "branch": "fix/compose-supervisor",
-      "commitTimestamp": "2026-12-29T22:06:26+05:30",
+      "commitTimestamp": "2026-12-29T22:14:19+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "a19d7ab23ef217e7f0f5dc3fe3944bdf74c51341241d382c0c45a646ee086afd"
+    "compositeDigest": "80fdd7ffc3e76244b9a917fd5533ab296a596a398a69824fd77f8e5d9bd10372"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -125,8 +125,8 @@
       "sizeBytes": 25072
     },
     "README.md": {
-      "sha256": "e7ecdf93a7d0adc960b6bc7513e0aea8a1dcf3dd91546ecea682cb8afaea17ed",
-      "sizeBytes": 30828
+      "sha256": "444199b0b5b823eeceab525cc2dad050e942cb69bf829e1176c99045bef6bbe5",
+      "sizeBytes": 31041
     },
     ".github/workflows/ci.yml": {
       "sha256": "f305d6c50227d513097cee61518a39df9b0149241b5faf54ea4358d19904bcff",

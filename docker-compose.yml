@@ -116,7 +116,9 @@ services:
   # container-supervisor runs Rootless Docker-in-Docker (docker:27-dind-rootless) with `privileged: false`
   # strictly attached to the internal-only `sandbox_internal` network (no host ports exposed).
   # Rootless mode ensures that dockerd and executing task containers run inside an unprivileged user namespace,
-  # eliminating host root compromise and avoiding `privileged: true`.
+  # avoiding `privileged: true`. The options below remove Docker's default seccomp, AppArmor and
+  # /proc and /sys protections from this container, so an escape from a task container meets fewer
+  # barriers. Use a dedicated VM for untrusted workloads.
   container-supervisor:
     image: ${NOOK_SUPERVISOR_IMAGE:-docker:27-dind-rootless}
     container_name: nook-container-supervisor
@@ -124,6 +126,9 @@ services:
     privileged: false
     security_opt:
       - seccomp=unconfined
+      # Needed for the rootless daemon to set up its own mounts without `privileged: true`.
+      - apparmor=unconfined
+      - systempaths=unconfined
     environment:
       - DOCKER_TLS_CERTDIR=
     volumes:

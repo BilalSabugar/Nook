@@ -131,6 +131,9 @@ services:
       # NOOK_APPARMOR_PROFILE=nook-supervisor.
       - apparmor=${NOOK_APPARMOR_PROFILE:-unconfined}
       - systempaths=unconfined
+    # The rootless daemon creates its own virtual network device.
+    devices:
+      - /dev/net/tun
     environment:
       - DOCKER_TLS_CERTDIR=
     volumes:

@@ -101,9 +101,9 @@ jobs:
 
       - name: Preload Task Sandbox Image into Supervisor
         run: |
-          timeout 30 bash -c 'until docker exec nook-container-supervisor docker info > /dev/null 2>&1; do sleep 1; done'
-          docker save node:22-alpine | docker exec -i nook-container-supervisor docker load
-          docker exec nook-container-supervisor docker image inspect node:22-alpine > /dev/null
+          timeout 30 bash -c 'until docker exec nook-container-supervisor docker -H tcp://127.0.0.1:2375 info > /dev/null 2>&1; do sleep 1; done'
+          docker save node:22-alpine | docker exec -i nook-container-supervisor docker -H tcp://127.0.0.1:2375 load
+          docker exec nook-container-supervisor docker -H tcp://127.0.0.1:2375 image inspect node:22-alpine > /dev/null
 
       - name: Run Production Integration & Cross-Agent Isolation Verification
         run: node bin/test-production-compose.mjs

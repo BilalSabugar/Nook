@@ -183,7 +183,7 @@ async function run() {
   try {
     const { execSync } = await import('child_process');
     const dockerInfoRaw = execSync(
-      'docker exec nook-container-supervisor docker info --format "{{json .}}"',
+      'docker exec nook-container-supervisor docker -H tcp://127.0.0.1:2375 info --format "{{json .}}"',
       { stdio: ['pipe', 'pipe', 'pipe'] }
     ).toString();
     const dockerInfo = JSON.parse(dockerInfoRaw);

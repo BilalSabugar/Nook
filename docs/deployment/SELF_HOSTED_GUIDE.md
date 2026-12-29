@@ -58,6 +58,13 @@ npm start
 Default URL: `http://localhost:3000`
 
 ### Option B: Docker Compose
+On Ubuntu 24.04 or later, first load the AppArmor profile that lets the rootless container supervisor start, and add `NOOK_APPARMOR_PROFILE=nook-supervisor` to `.env`. The profile is not kept across reboots unless you copy it to `/etc/apparmor.d/`.
+
+```bash
+sudo cp deploy/apparmor/nook-supervisor /etc/apparmor.d/
+sudo apparmor_parser -r -W /etc/apparmor.d/nook-supervisor
+```
+
 ```bash
 # Run multi-stage non-root container
 docker compose up -d --build
@@ -65,7 +72,7 @@ docker compose up -d --build
 # Check health status
 docker compose ps
 ```
-The container runs as non-root `nextjs:nodejs` (UID 1001) and mounts a persistent volume `nook_data` to `/app/.nook_storage`.
+The container runs as non-root `nextjs:nodejs` (UID 1000) and mounts a persistent volume `nook_data` to `/app/.nook_storage`. Volumes created by older images belong to UID 1001 and need their ownership changed.
 
 ---
 

@@ -164,6 +164,9 @@ Security and correctness take strict precedence over release claims or cosmetic 
 | **Browser State & Snapshots** | **Implemented & Verified** | Authentic Playwright browser captures, interactive DOM sessions, SSRF egress-proxy pinning. |
 | **Voice Calls** | **Simulation** | UI demonstration with reactive Web Audio API waveforms and captions. |
 
+> [!WARNING]
+> In the Docker Compose setup the rootless supervisor runs without cgroups, so the `--memory`, `--cpus` and `--pids-limit` limits described here are **not enforced**. See [SECURITY.md](SECURITY.md).
+
 ---
 
 ## 🔬 Architectural Evaluations & Demonstrations

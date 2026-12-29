@@ -3,17 +3,17 @@
   "releaseMetadata": {
     "name": "nook",
     "version": "1.0.0",
-    "generatedAt": "2026-12-29T13:40:16.366Z",
+    "generatedAt": "2026-12-29T16:44:38.130Z",
     "nodeVersion": "v24.12.0",
     "platform": "win32",
     "arch": "x64",
     "git": {
-      "commit": "b6cd17db0425209f4d8ec92ca588d16476cf9cd2",
-      "branch": "chore/public-readiness",
-      "commitTimestamp": "2026-12-29T19:10:01+05:30",
+      "commit": "beda2ac83373ce27b850ca616d4bf3a392009fc7",
+      "branch": "fix/compose-supervisor",
+      "commitTimestamp": "2026-12-29T22:14:19+05:30",
       "cleanWorkingTree": true
     },
-    "compositeDigest": "bda71734e9a49a8e51cb284228d9675641436847f051c6e0bc6c76de60f50dab"
+    "compositeDigest": "80fdd7ffc3e76244b9a917fd5533ab296a596a398a69824fd77f8e5d9bd10372"
   },
   "verificationSummary": {
     "status": "VERIFIED_PRODUCTION_READY",
@@ -37,12 +37,12 @@
   },
   "artifacts": {
     "Dockerfile": {
-      "sha256": "18c702d3cf1fe6ba9602cdeaa211828e7613e06ea2bf98ef1e5b24a2071ae98e",
-      "sizeBytes": 1819
+      "sha256": "df7c3ce47a6996e1b8fc1204ec5ab0a12fbed9d17fe53df5d07bf608f9344374",
+      "sizeBytes": 2034
     },
     "docker-compose.yml": {
-      "sha256": "6c597341c2963d9b4de265a521bd93a274dbc1873c0a9594b7101af7c6fef969",
-      "sizeBytes": 4957
+      "sha256": "1eab0cfaacbf3ead70aaef06441665258377e9aa489b6dd3a49a058a29e48332",
+      "sizeBytes": 5836
     },
     "package.json": {
       "sha256": "a5ccbb0ce534d888bf99777edc80b36f0e8be67bf3e47354ce1e5b5484783d27",
@@ -65,8 +65,8 @@
       "sizeBytes": 33707
     },
     "bin/test-production-compose.mjs": {
-      "sha256": "39fd89d1fc668cdee5f597ed7a4f2f5e87259bd6a0901bfb600f8f3417a28de9",
-      "sizeBytes": 49483
+      "sha256": "efe501d4aed4d46a2f4a4d9a94284f295a70172e2836e19399a6e02b3bfd5f9a",
+      "sizeBytes": 49551
     },
     "bin/healthcheck-worker.mjs": {
       "sha256": "c01050f435f21fc8232edd0e12001a3bd448c84b0ac11996e0dad3f61901002f",
@@ -125,12 +125,12 @@
       "sizeBytes": 25072
     },
     "README.md": {
-      "sha256": "e7ecdf93a7d0adc960b6bc7513e0aea8a1dcf3dd91546ecea682cb8afaea17ed",
-      "sizeBytes": 30828
+      "sha256": "444199b0b5b823eeceab525cc2dad050e942cb69bf829e1176c99045bef6bbe5",
+      "sizeBytes": 31041
     },
     ".github/workflows/ci.yml": {
-      "sha256": "5987d1641312763acc29e54e0b4f0b7dfd459d580ed2af315d1ac680a161e968",
-      "sizeBytes": 3272
+      "sha256": "f305d6c50227d513097cee61518a39df9b0149241b5faf54ea4358d19904bcff",
+      "sizeBytes": 3665
     }
   }
 }

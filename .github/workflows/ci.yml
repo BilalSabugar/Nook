@@ -91,21 +91,28 @@ jobs:
       - name: Build Production Containers
         run: docker compose build
 
+      - name: Load the supervisor AppArmor profile
+        run: |
+          sudo apparmor_parser -r -W deploy/apparmor/nook-supervisor
+          echo "NOOK_APPARMOR_PROFILE=nook-supervisor" >> $GITHUB_ENV
+
       - name: Start Production Stack with Docker Compose
         run: docker compose up -d --wait --wait-timeout 120
 
       - name: Preload Task Sandbox Image into Supervisor
         run: |
-          timeout 30 bash -c 'until docker exec nook-container-supervisor docker info > /dev/null 2>&1; do sleep 1; done'
-          docker save node:22-alpine | docker exec -i nook-container-supervisor docker load
-          docker exec nook-container-supervisor docker image inspect node:22-alpine > /dev/null
+          timeout 30 bash -c 'until docker exec nook-container-supervisor docker -H tcp://127.0.0.1:2375 info > /dev/null 2>&1; do sleep 1; done'
+          docker save node:22-alpine | docker exec -i nook-container-supervisor docker -H tcp://127.0.0.1:2375 load
+          docker exec nook-container-supervisor docker -H tcp://127.0.0.1:2375 image inspect node:22-alpine > /dev/null
 
       - name: Run Production Integration & Cross-Agent Isolation Verification
         run: node bin/test-production-compose.mjs
 
       - name: Display Container Logs on Failure
         if: failure()
-        run: docker compose logs
+        run: |
+          docker inspect --format '{{json .State.Health}}' nook-container-supervisor || true
+          docker compose logs --tail 40
 
       - name: Teardown Services
         if: always()
